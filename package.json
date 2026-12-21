@@ -1,6 +1,6 @@
 {
   "name": "naruvi",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
@@ -30,6 +30,7 @@
     "test:links": "node --conditions=react-server --import tsx scripts/test-bulk-links.mts",
     "test:apply": "node --conditions=react-server --import tsx scripts/test-apply.mts",
     "test:apply-browser": "node --conditions=react-server --import tsx scripts/test-apply-browser.mts",
+    "test:live": "node --conditions=react-server --import tsx --test-concurrency=1 scripts/test-live-apply.mts",
     "test:settings": "node --conditions=react-server --import tsx scripts/test-model-settings.mts",
     "evals": "tsx --test \"evals/**/*.test.ts\"",
     "ai:try": "tsx --conditions=react-server scripts/try-ai-steps.mts",

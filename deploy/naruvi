@@ -378,7 +378,8 @@ update() {
 
   previous=$(git -C source rev-parse HEAD)
   backup; dir=$backup_dir
-  images=$(compose config --images | grep -v @ | sort -u)
+  # Nothing left after grep is normal: published images are all pinned by digest.
+  images=$(compose config --images | { grep -v @ || true; } | sort -u)
   for image in $images; do docker image tag "$image" "$image-previous" 2>/dev/null || true; done
   git -C source checkout --quiet --detach "$target"; readable
   if building; then

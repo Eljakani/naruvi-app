@@ -337,6 +337,18 @@ open the form (guarded browser) ─▶ read fields (isolated world) ─▶ match
 - `unclear` is a real outcome: when the page doesn't confirm, Naruvi says so and never sends twice by itself.
 - See [SECURITY.md](../SECURITY.md#application-forms-and-prompt-injection) for the threat model.
 
+### Live applications (`live.ts`, `live-service.ts`, `src/lib/browse.ts`)
+
+```
+start ─▶ guarded Chromium + CDP screencast ─▶ look: numbered visible elements + text (two equal reads)
+  ─▶ model: { note, actions } ─▶ judge each (browse.ts) ─▶ re-find the element ─▶ act
+  ─▶ first fill locks the site ─▶ a click that sends ─▶ wait for the person ─▶ confirmed? sent
+person: watch · pause · take over (clicks/keys forwarded) · hand back · answer · allow a site · stop
+```
+
+- One `LiveSession` per process, kept in `globalThis`; the screen follows it over server-sent events (`/api/apply/live/[id]/events`) and controls it with `POST /api/apply/live/[id]`. Pictures are drawn on a canvas, newest first, and the person's input goes one ordered batch at a time. `live_applies` keeps state, steps and the last picture, so a restart shows as interrupted.
+- The model is a planner only; `judge` decides what runs. Tests use scripted models, one of them hostile (`npm run test:live`). `NARUVI_LIVE_DEMO=1 npm run dev` swaps in a local practice site and a script.
+
 ## 20. Insights (`src/lib/outcomes.ts`)
 
 Pure functions over the stage history. A rate needs 8 sent applications, and a difference is stated only when the 90% Wilson intervals don't overlap. Reply times leave out silence and steps recorded together.

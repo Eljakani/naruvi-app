@@ -698,6 +698,35 @@ export const applyForms = pgTable(
   (t) => [index().on(t.applicationId, t.createdAt)],
 )
 
+/**
+ * A live application: Naruvi works the employer's site in a browser the person
+ * watches and can take over. Steps and the last view hold personal details and
+ * page text: never in exports or logs.
+ */
+export const liveApplies = pgTable(
+  "live_applies",
+  {
+    id: id(),
+    applicationId: uuid().notNull().references(() => applications.id, { onDelete: "cascade" }),
+    /** See LIVE_STATES in src/lib/browse.ts. */
+    state: text().notNull().default("working"),
+    problem: text().notNull().default(""),
+    url: text().notNull(),
+    /** Hosts the page may reach once something is filled in, the person's additions included. */
+    hosts: text().array().notNull().default(sql`'{}'::text[]`),
+    steps: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
+    /** Pages the person approved for sending. */
+    approvals: integer().notNull().default(0),
+    tokens: integer().notNull().default(0),
+    /** Last view of the page (JPEG, base64). */
+    screenshot: text(),
+    sentAt: timestamp({ withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.applicationId, t.createdAt)],
+)
+
 /** Profile changes proposed by an agent over MCP. Nothing changes until the person accepts one. */
 export const profileSuggestions = pgTable(
   "profile_suggestions",

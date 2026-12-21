@@ -444,3 +444,11 @@ svg.animate-spin { animation: spin 0.7s linear infinite, cb-pop 180ms var(--ease
 }
 @keyframes naruvi-rise { from { transform: scaleY(0); } }
 @keyframes naruvi-extend { from { transform: scaleX(0); } }
+
+/* Toasts: follow the assistant instead of covering its input (see components/ui/sonner.tsx). */
+[data-sonner-toaster] { transition: left 300ms var(--ease-drawer), right 300ms var(--ease-drawer); }
+@media (max-width: 63.999rem) { html:has([data-assistant-open]) { --assistant-cover: 10rem; } }
+@media (prefers-reduced-motion: reduce) { [data-sonner-toaster] { transition: none; } }
+
+/* A press in the live preview: where the click landed on the company's page. */
+@keyframes naruvi-tap { from { opacity: 1; transform: translate(-50%, -50%) scale(.6); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.8); } }

@@ -24,7 +24,7 @@ export async function site(pages: Record<string, Page>) {
   const a = await listen(jobs, pages), b = await listen(evil, {})
   return {
     jobs, evil,
-    deps: { allowHttp: true, resolve: async (url: URL) => { if (!url.hostname.endsWith("example.test")) throw new Error("unknown host"); return { address: "127.0.0.1", port: url.hostname === "evil.example.test" ? b.port : a.port } } },
+    deps: { allowHttp: true, resolve: async (url: URL) => { const other = url.hostname === "evil.example.test" || url.hostname === "evil.test"; if (!url.hostname.endsWith("example.test") && !other) throw new Error("unknown host"); return { address: "127.0.0.1", port: other ? b.port : a.port } } },
     close: () => { for (const { server } of [a, b]) { server.closeAllConnections(); server.close() } },
   }
 }
