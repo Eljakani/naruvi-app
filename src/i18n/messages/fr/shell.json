@@ -157,6 +157,7 @@
       "dashboard": { "title": "Tableau de bord", "description": "Votre pipeline et les prochaines actions" },
       "jobs": { "title": "Offres", "description": "Nouvelles offres à examiner, pas encore suivies" },
       "applications": { "title": "Candidatures", "description": "Chaque poste visé, de l’enregistrement à l’offre" },
+      "insights": { "title": "Analyses", "description": "Ce qui vous obtient des entretiens" },
       "companies": { "title": "Entreprises", "description": "Offres et candidatures par entreprise" },
       "contacts": { "title": "Contacts", "description": "Recruteurs, RH et managers" },
       "profile": { "title": "Profil", "description": "Faits vérifiés — la source de vérité" },

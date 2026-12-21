@@ -73,7 +73,7 @@ export type StoredAnalysis = Analysis & { coverLetter: { decision: string; evide
  * "draft") until the fit is analyzed. Does nothing without a profile or when
  * the job is already tracked. Returns the application id, or null.
  */
-export async function trackJob(jobId: string): Promise<string | null> {
+export async function trackJob(jobId: string, { check = true } = {}): Promise<string | null> {
   const profile = await getProfile()
   if (!profile) return null
   const [existing] = await db.select({ id: applications.id }).from(applications).where(and(eq(applications.profileId, profile.id), eq(applications.jobId, jobId))).limit(1)
@@ -81,7 +81,7 @@ export async function trackJob(jobId: string): Promise<string | null> {
   const job = await db.query.jobs.findFirst({ columns: { language: true }, where: eq(jobs.id, jobId) })
   if (!job) return null
   const [created] = await db.insert(applications).values({ profileId: profile.id, jobId, status: "draft", language: job.language }).returning({ id: applications.id })
-  await scheduleFitCheck(jobId, profile.id)
+  if (check) await scheduleFitCheck(jobId, profile.id)
   return created.id
 }
 

@@ -1,0 +1,234 @@
+{
+  "apply": {
+    "title": "Apply on the company’s site",
+    "open": "Apply with Naruvi",
+    "back": "Back to the application",
+    "yes": "Yes",
+    "required": "Required",
+    "choose": "Choose an answer",
+    "noLabel": "A question without a label",
+    "copied": "Copied",
+    "copy": "Copy the answer to “{question}”",
+    "draft": "Draft from my profile",
+    "keep": "Reuse this answer next time",
+    "kept": "Saved for next time",
+    "personal": "Personal question. Naruvi never answers it for you, and you usually don’t have to.",
+    "steps": {
+      "label": "Progress",
+      "read": "Read the form",
+      "review": "Your answers",
+      "send": "Send"
+    },
+    "start": {
+      "read": {
+        "title": "Naruvi reads the form",
+        "body": "It opens the company’s page in a separate, locked-down browser and lists what they ask. Nothing is sent."
+      },
+      "review": {
+        "title": "You check every answer",
+        "body": "Known answers are filled in from your profile and saved answers. You see all of them and change what you like."
+      },
+      "safe": {
+        "title": "Only what you approve leaves",
+        "body": "The page can’t see your account, other sites or anything you didn’t approve. If the form changes in the meantime, nothing is sent."
+      },
+      "again": "This application is already marked as sent. Applying again may create a duplicate.",
+      "button": "Read the form on {host}",
+      "reading": "Reading {host}…",
+      "noLink": "This job has no link",
+      "noLinkBody": "Add the posting’s link to the job to apply through the company’s site."
+    },
+    "review": {
+      "intro": "{host} asks {count, plural, one {# question} other {# questions}}. The wording is theirs.",
+      "hidden": "{count, plural, one {# hidden field was left alone.} other {# hidden fields were left alone.}}",
+      "left": "{count, plural, one {# answer needs you} other {# answers need you}}",
+      "ready": "Everything is answered",
+      "reread": "Read the form again",
+      "next": "Go to the next one",
+      "check": "Check and send"
+    },
+    "groups": {
+      "check": {
+        "title": "Needs you",
+        "body": "Required and still empty, or matched by AI and worth a look."
+      },
+      "ready": {
+        "title": "Filled in",
+        "body": "From your profile, documents and saved answers."
+      },
+      "optional": {
+        "title": "Optional",
+        "body": "The company doesn’t require these. Empty ones are left empty."
+      }
+    },
+    "source": {
+      "profile": "From your profile",
+      "saved": "Saved answer",
+      "matched": "Matched by AI: check",
+      "drafted": "Draft: check",
+      "you": "Your answer"
+    },
+    "blocked": {
+      "private": "Naruvi never fills in passwords, bank, card or identity document numbers. If the company really needs this, answer on their site, and be careful: a first application rarely asks for it.",
+      "unsupported": "Naruvi can’t fill this kind of field. Finish this application on the company’s site."
+    },
+    "files": {
+      "cv": "Your CV",
+      "letter": "Your cover letter",
+      "open": "Open",
+      "none": "No CV or letter for this application yet. Create one first, then read the form again."
+    },
+    "confirm": {
+      "title": "Send this application?",
+      "body": "This is everything that leaves. It can’t be taken back once sent.",
+      "to": "Sent to",
+      "elsewhere": "The form sends to another site",
+      "elsewhereBody": "The page is on {page}, but answers go to {target}. That is common with hiring tools; check that you recognise it.",
+      "note": "Some sites receive your files as soon as they are attached. If anything on the page differs from this list, Naruvi stops before sending.",
+      "back": "Keep editing",
+      "send": "Send application",
+      "sending": "Sending…"
+    },
+    "outcome": {
+      "sending": "Filling in and sending the form. This takes up to a minute.",
+      "refresh": "Check now",
+      "open": "Open the form",
+      "didSend": "I sent it",
+      "didNotSend": "It wasn’t sent",
+      "refused": "The page tried to reach other sites and was stopped: {hosts}.",
+      "sent": {
+        "title": "Application sent",
+        "body": "Confirmed by {host}, {date}. It’s marked as sent and a follow-up is planned."
+      },
+      "not_sent": {
+        "title": "Not sent",
+        "body": "The form was not sent. Finish it on the company’s site, or read it again."
+      },
+      "unclear": {
+        "title": "Check whether it went through",
+        "body": "Something was sent, but the site didn’t clearly confirm it. Look for a confirmation email or open the site. Naruvi won’t send it again by itself."
+      },
+      "needs_you": {
+        "title": "This one needs you",
+        "body": "Naruvi stops here so you can finish on the company’s site. Your answers are below, ready to copy."
+      }
+    },
+    "problem": {
+      "captcha": "The site checks that a person is applying (a captcha).",
+      "login": "The site asks you to sign in or create an account.",
+      "no_form": "No application form was found on this page.",
+      "several_steps": "The form has several pages, which Naruvi doesn’t fill in yet.",
+      "private_field": "The form asks for something Naruvi never fills in.",
+      "unsupported_field": "The form has a field Naruvi can’t fill in.",
+      "changed": "The form isn’t the one you approved: a question, an answer or the destination changed.",
+      "host": "The form needed another site that you didn’t approve.",
+      "invalid": "The site didn’t accept the answers.",
+      "unreachable": "The page couldn’t be opened.",
+      "interrupted": "It was interrupted before Naruvi saw the result."
+    },
+    "copyAnswers": {
+      "title": "Your answers",
+      "body": "Copy them into the company’s form."
+    },
+    "screenshot": {
+      "title": "Last view of the page",
+      "body": "What the page showed when Naruvi stopped. Kept only here.",
+      "alt": "The company’s page after filling in the form"
+    },
+    "errors": {
+      "busy": "Another form is open. Try again in a minute.",
+      "no_link": "This job has no secure (https) link to apply through.",
+      "changed": "The answers changed since you approved them. Check them again.",
+      "incomplete": "Some required answers are missing.",
+      "not_found": "This form is no longer available. Read it again.",
+      "no_model": "Connect an AI model in Integrations to draft answers.",
+      "unsupported_answer": "Your profile doesn’t back an answer to this. Write it yourself.",
+      "private": "For your safety, Naruvi doesn’t store that kind of answer.",
+      "invalid": "Check what you entered.",
+      "unreachable": "The page couldn’t be read. Try again, or apply on their site."
+    }
+  },
+  "answers": {
+    "open": "Saved answers",
+    "title": "Saved answers",
+    "description": "For questions that forms keep asking. Used when you apply on a company’s site; you always see them before anything is sent.",
+    "empty": "Nothing saved yet. Start with one of these:",
+    "add": "Add an answer",
+    "question": "Question",
+    "answer": "Your answer",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "delete": "Delete",
+    "suggestions": {
+      "salary": "Salary expectation",
+      "notice": "Notice period",
+      "permit": "Work permit",
+      "relocation": "Willing to relocate",
+      "remote": "Remote work preference"
+    }
+  },
+  "prep": {
+    "button": "Suggest questions",
+    "hint": "Uses AI. Answers are matched from your own facts; confidential entries are left out.",
+    "ask": "To ask them",
+    "answerWith": "Answer with: {fact}",
+    "noFact": "No fact in your profile covers this. Prepare an honest answer.",
+    "done": "Added to your preparation"
+  },
+  "offers": {
+    "title": "The offer",
+    "description": "Note the terms to compare offers side by side.",
+    "add": "Add the terms",
+    "edit": "Edit the terms",
+    "compare": "Compare offers",
+    "pageTitle": "Compare offers",
+    "pageDescription": "Open offers side by side. A year’s pay includes the bonus you expect.",
+    "empty": {
+      "title": "No offers to compare yet",
+      "body": "Move an application to Offer and note its terms."
+    },
+    "save": "Save",
+    "cancel": "Cancel",
+    "salary": "Salary",
+    "currency": "Currency",
+    "period": "Per",
+    "periods": {
+      "year": "Year",
+      "month": "Month",
+      "day": "Day",
+      "hour": "Hour"
+    },
+    "bonus": "Bonus per year",
+    "total": "Pay per year",
+    "remoteDays": "Remote days a week",
+    "vacationDays": "Paid days off a year",
+    "location": "Location",
+    "startDate": "Start date",
+    "answerBy": "Answer by",
+    "extras": "Other benefits",
+    "notes": "Notes",
+    "best": "Best",
+    "mixed": "These offers are in different currencies, so pay isn’t ranked.",
+    "daysLeft": "{count, plural, =0 {Today} one {# day left} other {# days left}}",
+    "late": "Date passed",
+    "unknown": "Not noted"
+  },
+  "posting": {
+    "closed": "This posting seems to be closed",
+    "body": "It was gone the last two times Naruvi looked ({date}). Check before you spend time on it.",
+    "stillOpen": "It’s still open",
+    "close": "Close the application"
+  },
+  "suggestions": {
+    "title": "Suggested for your profile",
+    "description": "{count, plural, one {An agent proposed # change} other {An agent proposed # changes}}. Nothing is added until you accept.",
+    "facts": "New facts for {entry}",
+    "skills": "New skills for {entry}",
+    "summary": "New summary ({language})",
+    "reason": "Why: {reason}",
+    "accept": "Add to my profile",
+    "decline": "Decline",
+    "check": "Only accept what is true: accepted facts are used in your CVs."
+  }
+}

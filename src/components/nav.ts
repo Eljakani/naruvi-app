@@ -1,7 +1,7 @@
-import { Building2Icon, CompassIcon, ContactRoundIcon, FileTextIcon, LayoutDashboardIcon, PaletteIcon, PlugIcon, ScrollTextIcon, Settings2Icon, UserRoundIcon, type LucideIcon } from "lucide-react"
+import { Building2Icon, ChartNoAxesColumnIcon, CompassIcon, ContactRoundIcon, FileTextIcon, LayoutDashboardIcon, PaletteIcon, PlugIcon, ScrollTextIcon, Settings2Icon, UserRoundIcon, type LucideIcon } from "lucide-react"
 
 /** Titles and descriptions live in the `nav` message catalog under `items.<key>`. */
-export type NavKey = "dashboard" | "jobs" | "applications" | "companies" | "contacts" | "profile" | "templates" | "integrations" | "runs" | "settings"
+export type NavKey = "dashboard" | "jobs" | "applications" | "insights" | "companies" | "contacts" | "profile" | "templates" | "integrations" | "runs" | "settings"
 export type NavItem = { key: NavKey; url: string; icon: LucideIcon }
 
 /** The sidebar, in the order of a job search: find and track, prepare your material, connect and inspect. */
@@ -12,6 +12,7 @@ export const NAV_GROUPS: { key: "search" | "material" | "workspace"; items: NavI
       { key: "dashboard", url: "/", icon: LayoutDashboardIcon },
       { key: "jobs", url: "/jobs", icon: CompassIcon },
       { key: "applications", url: "/applications", icon: FileTextIcon },
+      { key: "insights", url: "/insights", icon: ChartNoAxesColumnIcon },
       { key: "companies", url: "/companies", icon: Building2Icon },
       { key: "contacts", url: "/contacts", icon: ContactRoundIcon },
     ],

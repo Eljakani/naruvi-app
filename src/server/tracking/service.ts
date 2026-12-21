@@ -2,6 +2,7 @@ import "server-only"
 import { and, desc, eq, inArray, isNull } from "drizzle-orm"
 import { dueIn } from "@/lib/attention"
 
+import { statusForReason, type OutcomeReason } from "@/lib/outcomes"
 import { automaticStatus, type Status } from "@/lib/stages"
 import { db } from "@/server/db/client"
 import { applicationEvents, applications } from "@/server/db/schema"
@@ -23,7 +24,8 @@ export async function moveApplication(id: string, to: Status, note = "") {
           current.status === "submitted" && PREPARING.includes(to) && current.nextStep === AUTO_FOLLOW_UP
           ? { nextStep: "", nextStepDue: null }
           : {}
-    await tx.update(applications).set({ status: to, ...followUp }).where(eq(applications.id, id))
+    // A reason explains one closed status: moving anywhere else drops it.
+    await tx.update(applications).set({ status: to, outcomeReason: "", ...followUp }).where(eq(applications.id, id))
     await tx.insert(applicationEvents).values({ applicationId: id, fromStatus: current.status, toStatus: to, actor: "user", note })
     return { changed: true }
   })
@@ -64,6 +66,18 @@ export async function setNextStep(id: string, nextStep: string, due: Date | null
 /** Free-text notes kept on the application (also read when drafting emails). */
 export async function setNotes(id: string, notes: string) {
   const [row] = await db.update(applications).set({ notes: notes.slice(0, 20_000) }).where(eq(applications.id, id)).returning({ id: applications.id })
+  if (!row) throw new Error("Application not found.")
+}
+
+/** Close with the reason it ended; the reason decides between Rejected and Withdrawn. */
+export async function closeApplication(id: string, reason: OutcomeReason) {
+  await moveApplication(id, statusForReason(reason))
+  await db.update(applications).set({ outcomeReason: reason, nextStep: "", nextStepDue: null }).where(eq(applications.id, id))
+}
+
+/** Where it was sent and what kind of role it is: what Insights compares. */
+export async function setLabels(id: string, labels: { channel: string; roleType: string }) {
+  const [row] = await db.update(applications).set({ channel: labels.channel.trim().slice(0, 80), roleType: labels.roleType.trim().slice(0, 80) }).where(eq(applications.id, id)).returning({ id: applications.id })
   if (!row) throw new Error("Application not found.")
 }
 

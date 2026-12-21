@@ -172,6 +172,10 @@ npm run typecheck
 npm test
 npm run test:browser
 npm run test:settings
+npm run test:apply-browser
+npm run test:tracking   # these three need an empty, disposable database each
+npm run test:links
+npm run test:apply
 npm run build
 ```
 

@@ -108,9 +108,9 @@ release_image() {
   printf '%s\n' "$digest"
 }
 
-backup() {
+backup() { # [suffix]
   local stamp dir
-  stamp=$(date +%Y%m%d-%H%M%S) dir=$root/backups/$stamp
+  stamp=$(date +%Y%m%d-%H%M%S)${1:-} dir=$root/backups/$stamp
   mkdir -p "$dir"; chmod 700 "$root/backups" "$dir"; backup_dir=$dir
   say "Backing up to $dir"
   compose exec -T db pg_dump -U naruvi -d naruvi --clean --if-exists | gzip > "$dir/database.sql.gz"
@@ -118,6 +118,70 @@ backup() {
   cp .env "$dir/env"
   chmod 600 "$dir"/*
   say "${green}Done.${reset} Keep ${bold}env${reset} safe: it holds the key that decrypts your saved credentials."
+}
+
+# ---------- scheduled backups ----------
+cron_mark="# naruvi-backup $root"
+cron_lines() { crontab -l 2>/dev/null | grep -vF "$cron_mark" || true; }
+# Only what the schedule made is ever removed: folders named <stamp>-auto, oldest first.
+prune_auto() { # directory keep
+  local old
+  { ls -1 "$1" 2>/dev/null | grep -E '^[0-9]{8}-[0-9]{6}-auto$' | sort -r | tail -n "+$(($2 + 1))" || true; } | while read -r old; do rm -rf -- "${1:?}/$old"; done
+}
+scheduled_backup() {
+  local keep copy
+  keep=$(setting BACKUP_KEEP); [[ $keep =~ ^[1-9][0-9]*$ ]] || keep=7
+  copy=$(setting BACKUP_COPY_TO)
+  if ! (set -e; backup -auto; gzip -t "$root"/backups/*-auto/*.gz); then
+    say "${red}The scheduled backup failed.${reset} Older backups are kept. See: naruvi doctor"; exit 1
+  fi
+  backup_dir=$root/backups/$(ls -1 "$root/backups" | grep -E -- '-auto$' | sort | tail -n1)
+  if [[ -n $copy ]]; then
+    # A disk that isn't mounted looks like an empty or missing folder: the marker says it is the right one.
+    [[ -f $copy/.naruvi-backups ]] || { say "${red}$copy is not available${reset} (is the disk mounted?). The backup is only in $backup_dir."; exit 1; }
+    cp -R "$backup_dir" "$copy/.copying" && mv "$copy/.copying" "$copy/${backup_dir##*/}" || { rm -rf "$copy/.copying"; say "${red}Could not copy the backup to $copy.${reset}"; exit 1; }
+    prune_auto "$copy" "$keep"
+  fi
+  prune_auto "$root/backups" "$keep"
+}
+backup_schedule() {
+  local when=${1:-} keep=7 copy= at=03:15 line
+  [[ $# == 0 ]] || shift
+  while [[ $# -gt 0 ]]; do
+    case $1 in
+      --keep) keep=${2:-}; shift;;
+      --copy-to) copy=${2:-}; shift;;
+      --at) at=${2:-}; shift;;
+      *) say "Unknown option: $1"; exit 2;;
+    esac
+    shift || true
+  done
+  case $when in
+    '')
+      line=$(crontab -l 2>/dev/null | grep -F "$cron_mark" || true)
+      if [[ -n $line ]]; then say "${green}Backups run by themselves.${reset} Keeping $(setting BACKUP_KEEP)$([[ -z $(setting BACKUP_COPY_TO) ]] || echo ", with copies in $(setting BACKUP_COPY_TO)")."
+      else say 'No scheduled backups. Turn them on: naruvi backup-schedule daily --copy-to /mnt/other-disk/naruvi'; fi
+      return 0;;
+    off) cron_lines | crontab -; say 'Scheduled backups are off. Existing backups are kept.'; return 0;;
+    daily|weekly) ;;
+    *) say 'Usage: naruvi backup-schedule daily|weekly|off [--at HH:MM] [--keep N] [--copy-to DIR]'; exit 2;;
+  esac
+  [[ $keep =~ ^[1-9][0-9]{0,2}$ ]] || { say '--keep needs a number from 1 to 999.'; exit 2; }
+  [[ $at =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || { say '--at needs a time such as 03:15.'; exit 2; }
+  command -v crontab >/dev/null || { say "${red}cron is not installed.${reset} Install it, or run this from your own scheduler: $root/naruvi backup --scheduled"; exit 1; }
+  [[ $root$PATH != *[%\']* ]] || { say "cron can't run commands from a path with % or ' in it ($root)."; exit 1; }
+  if [[ -n $copy ]]; then
+    [[ $copy == /* && $copy != *[[:space:]]* ]] || { say '--copy-to needs an absolute path without spaces.'; exit 2; }
+    mkdir -p "$copy" 2>/dev/null && : > "$copy/.naruvi-backups" 2>/dev/null || { say "${red}Can't write to $copy.${reset}"; exit 1; }
+    chmod 700 "$copy" 2>/dev/null || true
+    [[ $(df -P "$copy" | awk 'NR==2 {print $1}') != $(df -P "$root" | awk 'NR==2 {print $1}') ]] \
+      || say "${red}Note:${reset} $copy is on the same disk as Naruvi. If that disk fails, both are lost."
+  else say "Backups stay on this disk. Add ${bold}--copy-to DIR${reset} (another disk or a synced folder) to survive a disk failure."; fi
+  set_setting BACKUP_KEEP "$keep"; set_setting BACKUP_COPY_TO "$copy"
+  mkdir -p "$root/backups"; chmod 700 "$root/backups"
+  line="${at#*:} ${at%:*} * * $([[ $when == weekly ]] && echo 0 || echo '*')"
+  { cron_lines; printf "%s PATH='%s' '%s/naruvi' backup --scheduled >> '%s/backups/schedule.log' 2>&1 %s\n" "$line" "$PATH" "$root" "$root" "$cron_mark"; } | crontab -
+  say "${green}Done.${reset} A backup runs $when at $at; the newest $keep are kept. Each holds your encryption key, so keep the folder private."
 }
 
 installed_version() { sed -n 's/^  "version": "\(.*\)",$/\1/p' source/package.json; }
@@ -197,7 +261,7 @@ up() {
 
 # Everything a broken or unreachable installation is usually missing, each with its next step.
 doctor() {
-  local failed=0 count code addresses owner port
+  local failed=0 count code addresses owner port last
   row() { printf '  %s%-2s%s %-22s %s\n' "$( [[ $1 == ok ]] && echo "$green" || echo "$red")" "$( [[ $1 == ok ]] && echo ok || echo '!!')" "$reset" "$2" "$3"; [[ $1 == ok ]] || failed=1; }
   hint() { printf '     %s%s%s\n' "$dim" "$1" "$reset"; }
   printf '\n  %sNaruvi doctor%s  %s  %s(%s)%s\n\n' "$bold" "$reset" "$url" "$dim" "$mode" "$reset"
@@ -226,7 +290,8 @@ doctor() {
     if [[ $code =~ ^[23] ]]; then row ok 'Address' "$url answers"
     elif [[ $mode == proxy ]]; then
       row bad 'Address' "$url does not answer from here (${code:-000})"
-      hint "Your proxy must serve https://${url#*://} and forward to http://$(setting NARUVI_BIND):$port"
+      if [[ $(setting NARUVI_TAILSCALE) == on ]]; then hint "Is Tailscale connected here? tailscale status · Serve the address again: sudo tailscale serve --bg $port"
+      else hint "Your proxy must serve https://${url#*://} and forward to http://$(setting NARUVI_BIND):$port"; fi
     elif [[ $mode == hosted ]]; then
       detail=$(cert_problem)
       if [[ $detail =~ Timeout\ during\ connect|Connection\ refused|connection\ reset ]] && answers_locally "$(setting NARUVI_DOMAIN)"; then
@@ -246,6 +311,12 @@ doctor() {
       row bad 'Address' "$url does not answer (${code:-000})"; hint "Is another program using port $port? Change NARUVI_PORT and NARUVI_URL in .env together, then: naruvi start"
     fi
   fi
+  if crontab -l 2>/dev/null | grep -qF "$cron_mark"; then
+    last=$(ls -1 "$root/backups" 2>/dev/null | grep -E '^[0-9]{8}-[0-9]{6}-auto$' | sort | tail -n1 || true)
+    if [[ -n $last && -n $(find "$root/backups/$last" -maxdepth 0 -mtime -8) ]]; then row ok 'Scheduled backup' "last one ${last%-auto}"
+    elif [[ -n $last || -f $root/backups/schedule.log ]]; then row bad 'Scheduled backup' "$( [[ -n $last ]] && echo "last one ${last%-auto}" || echo 'none finished yet')"; hint "The reason is in $root/backups/schedule.log"
+    else row ok 'Scheduled backup' 'on, first one not run yet'; fi
+  else hint 'Backups only happen when you ask. Every day by itself: naruvi backup-schedule daily'; fi
   if running db; then
     owner=$(compose exec -T db psql -U naruvi -d naruvi -Atc 'SELECT count(*) FROM naruvi_owner' 2>/dev/null | tr -d '[:space:]' || true)
     if [[ $owner == 1 ]]; then row ok 'Owner account' 'created'; hint 'Forgot the password? naruvi reset-password'
@@ -417,7 +488,8 @@ case ${1:-help} in
     fi
     printf '\n  Create your owner account (one-time, expires in 1 hour):\n\n  %s%s%s\n\n  %sKeep it private. Earlier setup links no longer work.%s\n\n' "$bold" "$value" "$reset" "$dim" "$reset";;
   reset-password) need_app; compose exec app npm run --silent auth:reset-password;;
-  backup) backup;;
+  backup) if [[ ${2:-} == --scheduled ]]; then scheduled_backup; else backup; fi;;
+  backup-schedule) shift; backup_schedule "$@";;
   update) shift; update "$@";;
   use-images) use_images;;
   release-image) release_image "${2:?version}" "${3:?commit}";; # used by the installer
@@ -462,6 +534,8 @@ case ${1:-help} in
   ${bold}setup-link${reset}        new private link to create the owner account
   ${bold}reset-password${reset}    set a new owner password (signs out every session)
   ${bold}backup${reset}            database, uploaded files and keys into ./backups
+  ${bold}backup-schedule${reset}   daily|weekly|off  back up by itself · --copy-to DIR for another disk
+                    --at HH:MM · --keep N (default 7)
   ${bold}version${reset}           installed version, and whether a newer release exists
   ${bold}update${reset} [vX.Y.Z]   verify the signed release and image, back up, migrate; rolls back on failure
                     --check only looks · --ref REF --allow-unsigned for a branch

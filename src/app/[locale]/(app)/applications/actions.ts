@@ -9,7 +9,13 @@ import { analyzeJob, applicationForJob, fitCheckState, type FitPhase } from "@/s
 import { db } from "@/server/db/client"
 import { applications } from "@/server/db/schema"
 import { scheduleResearch } from "@/server/research/auto"
-import { archiveMany, moveApplication, setArchived, setNextStep } from "@/server/tracking/service"
+import { archiveMany, closeApplication, moveApplication, setArchived, setLabels, setNextStep } from "@/server/tracking/service"
+import { deleteInterview, saveInterview } from "@/server/tracking/interviews"
+import { importApplications } from "@/server/applications/import"
+import { readSpreadsheet } from "@/server/assets/spreadsheet"
+import { applicationsFromRows, MAX_IMPORT_ROWS, type ImportPreview } from "@/lib/application-import"
+import type { InterviewInput } from "@/lib/interviews"
+import { isOutcomeReason } from "@/lib/outcomes"
 import { serverError } from "@/i18n/server-errors"
 
 /** Form action (board cards): analyze a job, then open the application. A failed check is shown there, not as an error page. */
@@ -177,5 +183,70 @@ export async function sendMailAction(input: { applicationId: string; kind: "appl
     return { ok: true, ...sent }
   } catch (error) {
     return { ok: false, message: error instanceof z.ZodError ? (error.issues[0]?.message ?? "Check the form.") : error instanceof Error ? error.message : "Couldn’t send the email." }
+  }
+}
+
+const uuid = z.string().uuid()
+const problem = (error: unknown, fallback: string) => ({ ok: false as const, message: error instanceof z.ZodError ? (error.issues[0]?.message ?? fallback) : error instanceof Error ? error.message : fallback })
+
+export async function closeApplicationAction(id: string, reason: string): Promise<{ ok: boolean; message?: string }> {
+  if (!uuid.safeParse(id).success || !isOutcomeReason(reason)) return { ok: false, message: await serverError("invalidMove") }
+  try {
+    await closeApplication(id, reason)
+  } catch (error) {
+    return problem(error, await serverError("invalidMove"))
+  }
+  refresh(id)
+  return { ok: true }
+}
+
+export async function setLabelsAction(id: string, labels: { channel: string; roleType: string }): Promise<{ ok: boolean; message?: string }> {
+  try {
+    const parsed = z.object({ id: uuid, channel: z.string().max(80), roleType: z.string().max(80) }).parse({ id, ...labels })
+    await setLabels(parsed.id, parsed)
+  } catch (error) {
+    return problem(error, await serverError("invalidRequest"))
+  }
+  refresh(id)
+  revalidatePath("/insights")
+  return { ok: true }
+}
+
+export async function saveInterviewAction(applicationId: string, input: InterviewInput, id?: string): Promise<{ ok: boolean; message?: string }> {
+  try {
+    await saveInterview(uuid.parse(applicationId), input, id ? uuid.parse(id) : undefined)
+  } catch (error) {
+    return problem(error, await serverError("invalidRequest"))
+  }
+  refresh(applicationId)
+  return { ok: true }
+}
+
+export async function deleteInterviewAction(applicationId: string, id: string): Promise<{ ok: boolean; message?: string }> {
+  if (!uuid.safeParse(applicationId).success || !uuid.safeParse(id).success) return { ok: false, message: await serverError("invalidRequest") }
+  await deleteInterview(applicationId, id)
+  refresh(applicationId)
+  return { ok: true }
+}
+
+/** Reads the spreadsheet and says what would be saved. With `save`, saves exactly that. No AI either way. */
+export async function importApplicationsAction(form: FormData): Promise<{ ok: true; preview: ImportPreview; saved: { created: number; existing: number } | null } | { ok: false; message: string }> {
+  const file = form.get("file")
+  if (!(file instanceof File) || !file.size) return { ok: false, message: await serverError("chooseACsvOr") }
+  if (file.size > 10 * 1024 * 1024) return { ok: false, message: await serverError("fileOver10") }
+  try {
+    const rows = await readSpreadsheet(Buffer.from(await file.arrayBuffer()))
+    const { applications: items, problems, map } = applicationsFromRows(rows)
+    const statuses: Partial<Record<string, number>> = {}
+    for (const item of items) statuses[item.status] = (statuses[item.status] ?? 0) + 1
+    const preview: ImportPreview = { total: items.length, over: Math.max(0, rows.length - MAX_IMPORT_ROWS), columns: map, statuses, problems: problems.slice(0, 50), problemCount: problems.length, sample: items.slice(0, 5).map(({ company, title, status, appliedAt }) => ({ company, title, status, appliedAt })) }
+    if (form.get("save") !== "yes" || !items.length) return { ok: true, preview, saved: null }
+    const saved = await importApplications(items)
+    revalidatePath("/applications")
+    revalidatePath("/insights")
+    revalidatePath("/")
+    return { ok: true, preview, saved }
+  } catch (error) {
+    return problem(error, await serverError("invalidRequest"))
   }
 }

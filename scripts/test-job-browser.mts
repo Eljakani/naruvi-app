@@ -1,5 +1,6 @@
 /** Real Chromium integration, served entirely through the injected HTTP transport. */
 import assert from "node:assert/strict"
+import { createServer } from "node:http"
 import test from "node:test"
 import { renderJobPage } from "../src/server/jobs/browser"
 import { parseSource } from "../src/server/jobs/select"
@@ -41,11 +42,26 @@ test("Chromium loads delayed JavaScript and JSON while blocking private and writ
 })
 
 test("private initial URLs are rejected before launching Chromium", async () => {
-  await assert.rejects(() => renderJobPage("http://127.0.0.1/jobs"), /local or private/)
+  await assert.rejects(() => renderJobPage("http://127.0.0.1/jobs"), /local, private/)
 })
 
 test("redirects to private addresses are blocked", async () => {
   await assert.rejects(() => renderJobPage(`${origin}/redirect`, async () => ({
     buffer: Buffer.from(""), finalUrl: "http://127.0.0.1/private", status: 200, contentType: "text/html",
   })))
+})
+
+test("a redirect the page is served never reaches the network unchecked", async () => {
+  const hits: string[] = []
+  const server = createServer((request, response) => { hits.push(request.url ?? ""); response.end("private") })
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready))
+  const { port } = server.address() as { port: number }
+  try {
+    await renderJobPage(`${origin}/job`, async (url) => ({
+      buffer: Buffer.from(url.endsWith("/job") ? `<script src="/r.js"></script><iframe src="http://127.0.0.1:${port}/frame"></iframe><main>${description}</main>` : "window.x = 1"),
+      status: 200, contentType: url.endsWith(".js") ? "application/javascript" : "text/html",
+      finalUrl: url.endsWith("/job") ? "https://93.184.216.35/moved" : `http://127.0.0.1:${port}/redirected`,
+    })).then((page) => assert.equal(page.finalUrl, "https://93.184.216.35/moved"))
+    assert.deepEqual(hits, [])
+  } finally { server.close() }
 })

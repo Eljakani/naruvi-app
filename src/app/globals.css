@@ -26,6 +26,8 @@
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
+  --color-mark: var(--mark);
+  --color-mark-quiet: var(--mark-quiet);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-soft: var(--brand-soft);
@@ -77,6 +79,9 @@
   --input: oklch(0.922 0 0);
   /* The deep rust from the otter logo (#89411C), kept apart from the amber used for warnings. */
   --brand: oklch(0.46 0.11 45);
+  /* Chart marks: one hue, a strong and a quiet step, chosen per theme. */
+  --mark: oklch(0.5 0.12 45);
+  --mark-quiet: oklch(0.83 0.065 55);
   --brand-foreground: oklch(0.985 0 0);
   --brand-soft: oklch(0.955 0.03 60);
   /* Status: done/verified and needs-attention. Text-safe on the page and on their soft fills. */
@@ -121,6 +126,8 @@
   --input: oklch(1 0 0 / 15%);
   /* Same deep rust on dark; brand-colored text gets a lighter rust (see the end of this file). */
   --brand: oklch(0.46 0.11 45);
+  --mark: oklch(0.72 0.13 48);
+  --mark-quiet: oklch(0.42 0.065 45);
   --brand-foreground: oklch(0.985 0 0);
   --brand-soft: oklch(0.26 0.05 45);
   --success: oklch(0.76 0.13 155);
@@ -428,3 +435,12 @@ svg.animate-spin { animation: spin 0.7s linear infinite, cb-pop 180ms var(--ease
   .tap-target { position: relative; }
   .tap-target::after { content: ""; position: absolute; inset: 50% auto auto 50%; min-width: 44px; min-height: 44px; width: 100%; height: 100%; translate: -50% -50%; }
 }
+
+/* Insights: bars rise from their baseline once, one after the other. */
+@media (prefers-reduced-motion: no-preference) {
+  .naruvi-rise { animation: naruvi-rise 520ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 18ms); transform-origin: bottom; }
+  .naruvi-extend { animation: naruvi-extend 520ms cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 60ms); transform-origin: left; }
+  [dir="rtl"] .naruvi-extend { transform-origin: right; }
+}
+@keyframes naruvi-rise { from { transform: scaleY(0); } }
+@keyframes naruvi-extend { from { transform: scaleX(0); } }

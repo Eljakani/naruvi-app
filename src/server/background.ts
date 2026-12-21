@@ -13,6 +13,8 @@ export async function runBackgroundTasks() {
   await backfillGoalVerdicts().catch((error) => console.error("[naruvi] goal verdicts:", error instanceof Error ? error.message : error))
   const { checkDueCareers } = await import("@/server/jobs/careers")
   await checkDueCareers()
+  const { checkPostings } = await import("@/server/jobs/postings")
+  await checkPostings().catch((error) => console.error("[naruvi] posting check:", error instanceof Error ? error.message : error))
   const { discoverIfDue } = await import("@/server/jobs/discover")
   await discoverIfDue().catch((error) => console.error("[naruvi] job discovery:", error instanceof Error ? error.message : error))
   const { refreshRoleGroups } = await import("@/server/contacts/role-groups")

@@ -1,6 +1,6 @@
 {
   "name": "naruvi",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "license": "Apache-2.0",
   "scripts": {
@@ -26,6 +26,10 @@
     "jobs:capture": "tsx scripts/capture-job-fixture.mts",
     "browser:install": "playwright install chromium",
     "test:browser": "node --conditions=react-server --import tsx scripts/test-job-browser.mts",
+    "test:tracking": "node --conditions=react-server --import tsx scripts/test-tracking.mts",
+    "test:links": "node --conditions=react-server --import tsx scripts/test-bulk-links.mts",
+    "test:apply": "node --conditions=react-server --import tsx scripts/test-apply.mts",
+    "test:apply-browser": "node --conditions=react-server --import tsx scripts/test-apply-browser.mts",
     "test:settings": "node --conditions=react-server --import tsx scripts/test-model-settings.mts",
     "evals": "tsx --test \"evals/**/*.test.ts\"",
     "ai:try": "tsx --conditions=react-server scripts/try-ai-steps.mts",

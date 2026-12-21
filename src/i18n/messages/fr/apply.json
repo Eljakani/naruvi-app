@@ -1,0 +1,234 @@
+{
+  "apply": {
+    "title": "Postuler sur le site de l’entreprise",
+    "open": "Postuler avec Naruvi",
+    "back": "Retour à la candidature",
+    "yes": "Oui",
+    "required": "Obligatoire",
+    "choose": "Choisir une réponse",
+    "noLabel": "Une question sans libellé",
+    "copied": "Copié",
+    "copy": "Copier la réponse à « {question} »",
+    "draft": "Rédiger à partir de mon profil",
+    "keep": "Réutiliser cette réponse",
+    "kept": "Enregistrée pour la suite",
+    "personal": "Question personnelle. Naruvi n’y répond jamais à votre place, et vous n’êtes généralement pas tenu d’y répondre.",
+    "steps": {
+      "label": "Progression",
+      "read": "Lire le formulaire",
+      "review": "Vos réponses",
+      "send": "Envoyer"
+    },
+    "start": {
+      "read": {
+        "title": "Naruvi lit le formulaire",
+        "body": "La page de l’entreprise s’ouvre dans un navigateur séparé et verrouillé, et Naruvi liste ce qui est demandé. Rien n’est envoyé."
+      },
+      "review": {
+        "title": "Vous vérifiez chaque réponse",
+        "body": "Les réponses connues viennent de votre profil et de vos réponses enregistrées. Vous les voyez toutes et modifiez ce que vous voulez."
+      },
+      "safe": {
+        "title": "Seul ce que vous approuvez part",
+        "body": "La page n’a accès ni à votre compte, ni aux autres sites, ni à ce que vous n’avez pas approuvé. Si le formulaire change entre-temps, rien n’est envoyé."
+      },
+      "again": "Cette candidature est déjà marquée comme envoyée. Postuler de nouveau peut créer un doublon.",
+      "button": "Lire le formulaire sur {host}",
+      "reading": "Lecture de {host}…",
+      "noLink": "Cette offre n’a pas de lien",
+      "noLinkBody": "Ajoutez le lien de l’annonce pour postuler sur le site de l’entreprise."
+    },
+    "review": {
+      "intro": "{host} pose {count, plural, one {# question} other {# questions}}. Les formulations sont les leurs.",
+      "hidden": "{count, plural, one {# champ caché a été ignoré.} other {# champs cachés ont été ignorés.}}",
+      "left": "{count, plural, one {# réponse vous attend} other {# réponses vous attendent}}",
+      "ready": "Tout est rempli",
+      "reread": "Relire le formulaire",
+      "next": "Aller à la suivante",
+      "check": "Vérifier et envoyer"
+    },
+    "groups": {
+      "check": {
+        "title": "À vous",
+        "body": "Obligatoires et encore vides, ou associées par l’IA et à vérifier."
+      },
+      "ready": {
+        "title": "Déjà remplies",
+        "body": "Depuis votre profil, vos documents et vos réponses enregistrées."
+      },
+      "optional": {
+        "title": "Facultatives",
+        "body": "L’entreprise ne les exige pas. Celles qui sont vides le restent."
+      }
+    },
+    "source": {
+      "profile": "De votre profil",
+      "saved": "Réponse enregistrée",
+      "matched": "Associée par l’IA : à vérifier",
+      "drafted": "Brouillon : à vérifier",
+      "you": "Votre réponse"
+    },
+    "blocked": {
+      "private": "Naruvi ne remplit jamais de mot de passe, ni de numéro de compte, de carte ou de pièce d’identité. Si l’entreprise en a vraiment besoin, répondez sur son site, avec prudence : c’est rare pour une première candidature.",
+      "unsupported": "Naruvi ne sait pas remplir ce type de champ. Terminez cette candidature sur le site de l’entreprise."
+    },
+    "files": {
+      "cv": "Votre CV",
+      "letter": "Votre lettre",
+      "open": "Ouvrir",
+      "none": "Pas encore de CV ni de lettre pour cette candidature. Créez-en un, puis relisez le formulaire."
+    },
+    "confirm": {
+      "title": "Envoyer cette candidature ?",
+      "body": "Voici tout ce qui part. Un envoi ne peut pas être annulé.",
+      "to": "Envoyé à",
+      "elsewhere": "Le formulaire envoie vers un autre site",
+      "elsewhereBody": "La page est sur {page}, mais les réponses partent vers {target}. C’est courant avec les outils de recrutement ; vérifiez que vous le reconnaissez.",
+      "note": "Certains sites reçoivent vos fichiers dès qu’ils sont joints. Si quoi que ce soit diffère de cette liste, Naruvi s’arrête avant l’envoi.",
+      "back": "Continuer à modifier",
+      "send": "Envoyer la candidature",
+      "sending": "Envoi…"
+    },
+    "outcome": {
+      "sending": "Remplissage et envoi du formulaire. Cela prend jusqu’à une minute.",
+      "refresh": "Vérifier",
+      "open": "Ouvrir le formulaire",
+      "didSend": "Je l’ai envoyée",
+      "didNotSend": "Elle n’est pas partie",
+      "refused": "La page a tenté de joindre d’autres sites et a été bloquée : {hosts}.",
+      "sent": {
+        "title": "Candidature envoyée",
+        "body": "Confirmée par {host}, {date}. Elle est marquée comme envoyée et une relance est prévue."
+      },
+      "not_sent": {
+        "title": "Non envoyée",
+        "body": "Le formulaire n’a pas été envoyé. Terminez sur le site de l’entreprise ou relisez-le."
+      },
+      "unclear": {
+        "title": "Vérifiez si elle est bien partie",
+        "body": "Quelque chose a été envoyé, mais le site ne l’a pas clairement confirmé. Cherchez un e-mail de confirmation ou ouvrez le site. Naruvi ne la renverra pas de lui-même."
+      },
+      "needs_you": {
+        "title": "Celle-ci a besoin de vous",
+        "body": "Naruvi s’arrête ici pour que vous terminiez sur le site de l’entreprise. Vos réponses sont ci-dessous, prêtes à copier."
+      }
+    },
+    "problem": {
+      "captcha": "Le site vérifie qu’une personne postule (captcha).",
+      "login": "Le site demande de se connecter ou de créer un compte.",
+      "no_form": "Aucun formulaire de candidature sur cette page.",
+      "several_steps": "Le formulaire a plusieurs pages, ce que Naruvi ne remplit pas encore.",
+      "private_field": "Le formulaire demande une information que Naruvi ne remplit jamais.",
+      "unsupported_field": "Le formulaire contient un champ que Naruvi ne sait pas remplir.",
+      "changed": "Le formulaire n’est plus celui que vous avez approuvé : une question, une réponse ou la destination a changé.",
+      "host": "Le formulaire avait besoin d’un autre site que vous n’avez pas approuvé.",
+      "invalid": "Le site n’a pas accepté les réponses.",
+      "unreachable": "La page n’a pas pu être ouverte.",
+      "interrupted": "Interrompu avant que Naruvi voie le résultat."
+    },
+    "copyAnswers": {
+      "title": "Vos réponses",
+      "body": "Copiez-les dans le formulaire de l’entreprise."
+    },
+    "screenshot": {
+      "title": "Dernière vue de la page",
+      "body": "Ce que la page affichait quand Naruvi s’est arrêté. Conservé uniquement ici.",
+      "alt": "La page de l’entreprise une fois le formulaire rempli"
+    },
+    "errors": {
+      "busy": "Un autre formulaire est ouvert. Réessayez dans une minute.",
+      "no_link": "Cette offre n’a pas de lien sécurisé (https) pour postuler.",
+      "changed": "Les réponses ont changé depuis votre accord. Vérifiez-les de nouveau.",
+      "incomplete": "Il manque des réponses obligatoires.",
+      "not_found": "Ce formulaire n’est plus disponible. Relisez-le.",
+      "no_model": "Connectez un modèle d’IA dans Intégrations pour rédiger des réponses.",
+      "unsupported_answer": "Votre profil ne permet pas d’appuyer une réponse. Écrivez-la vous-même.",
+      "private": "Pour votre sécurité, Naruvi n’enregistre pas ce type de réponse.",
+      "invalid": "Vérifiez votre saisie.",
+      "unreachable": "La page n’a pas pu être lue. Réessayez ou postulez sur leur site."
+    }
+  },
+  "answers": {
+    "open": "Réponses enregistrées",
+    "title": "Réponses enregistrées",
+    "description": "Pour les questions qui reviennent dans les formulaires. Utilisées quand vous postulez sur le site d’une entreprise ; vous les voyez toujours avant l’envoi.",
+    "empty": "Rien d’enregistré. Commencez par l’une d’elles :",
+    "add": "Ajouter une réponse",
+    "question": "Question",
+    "answer": "Votre réponse",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "suggestions": {
+      "salary": "Prétentions salariales",
+      "notice": "Préavis",
+      "permit": "Autorisation de travail",
+      "relocation": "Prêt à déménager",
+      "remote": "Préférence de télétravail"
+    }
+  },
+  "prep": {
+    "button": "Proposer des questions",
+    "hint": "Utilise l’IA. Les réponses viennent de vos propres faits ; les éléments confidentiels sont exclus.",
+    "ask": "À leur demander",
+    "answerWith": "Répondre avec : {fact}",
+    "noFact": "Aucun fait de votre profil ne couvre ce point. Préparez une réponse honnête.",
+    "done": "Ajouté à votre préparation"
+  },
+  "offers": {
+    "title": "La proposition",
+    "description": "Notez les conditions pour comparer les propositions.",
+    "add": "Ajouter les conditions",
+    "edit": "Modifier les conditions",
+    "compare": "Comparer les propositions",
+    "pageTitle": "Comparer les propositions",
+    "pageDescription": "Les propositions en cours, côte à côte. La rémunération annuelle inclut la prime attendue.",
+    "empty": {
+      "title": "Rien à comparer pour l’instant",
+      "body": "Passez une candidature à Proposition et notez ses conditions."
+    },
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "salary": "Salaire",
+    "currency": "Devise",
+    "period": "Par",
+    "periods": {
+      "year": "An",
+      "month": "Mois",
+      "day": "Jour",
+      "hour": "Heure"
+    },
+    "bonus": "Prime annuelle",
+    "total": "Rémunération annuelle",
+    "remoteDays": "Jours de télétravail par semaine",
+    "vacationDays": "Congés payés par an (jours)",
+    "location": "Lieu",
+    "startDate": "Date de début",
+    "answerBy": "Répondre avant le",
+    "extras": "Autres avantages",
+    "notes": "Notes",
+    "best": "Le meilleur",
+    "mixed": "Ces propositions sont dans des devises différentes : la rémunération n’est pas classée.",
+    "daysLeft": "{count, plural, =0 {Aujourd’hui} one {# jour restant} other {# jours restants}}",
+    "late": "Date passée",
+    "unknown": "Non noté"
+  },
+  "posting": {
+    "closed": "Cette annonce semble fermée",
+    "body": "Elle avait disparu lors des deux dernières vérifications ({date}). Vérifiez avant d’y consacrer du temps.",
+    "stillOpen": "Elle est toujours ouverte",
+    "close": "Clore la candidature"
+  },
+  "suggestions": {
+    "title": "Suggestions pour votre profil",
+    "description": "{count, plural, one {Un agent propose # modification} other {Un agent propose # modifications}}. Rien n’est ajouté sans votre accord.",
+    "facts": "Nouveaux faits pour {entry}",
+    "skills": "Nouvelles compétences pour {entry}",
+    "summary": "Nouveau résumé ({language})",
+    "reason": "Pourquoi : {reason}",
+    "accept": "Ajouter à mon profil",
+    "decline": "Refuser",
+    "check": "N’acceptez que ce qui est vrai : les faits acceptés servent dans vos CV."
+  }
+}

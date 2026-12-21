@@ -18,6 +18,7 @@ import { ClearFilters, SearchBox, UrlSelect } from "@/components/list-toolbar"
 import { CONTRACT_LABEL, SENIORITY_LABEL, WORK_MODE_LABEL } from "@/lib/job-labels"
 import { cn } from "@/lib/utils"
 import { AddJobDialog, AddJobFromLink } from "@/components/jobs/add-job-dialog"
+import { AddLinksDialog } from "@/components/jobs/add-links-dialog"
 import { getLead } from "@/server/jobs/leads"
 import { DISCOVERED } from "@/lib/discover"
 import { JobLeads } from "@/components/jobs/job-leads"
@@ -47,6 +48,7 @@ export default function JobsPage({ searchParams }: PageProps<"/[locale]/jobs">) 
         actions={
           <>
             <DiscoverButton />
+            <AddLinksDialog />
             <AddJobDialog trigger={<Button><PlusIcon /> {t("addJob")}</Button>} />
           </>
         }

@@ -46,6 +46,8 @@ bash install.sh --yes --mode hosted --domain careers.example.com
 bash install.sh --yes --mode proxy --domain careers.example.com --port 3000
 ```
 
+For Tailscale: `bash install.sh --yes --mode tailscale` (the name comes from Tailscale).
+
 Add `--install-deps`, `--install-docker`, `--firewall` or `--swap` to let an unattended install fix the matching problem. Other options: `--dir PATH` (default `~/.local/share/naruvi`), `--ref TAG` (default: the latest release; a branch such as `main` is built from source), `--build` (build the image on this machine instead of downloading it), `--bind ADDRESS` for proxy mode. See `bash install.sh --help`.
 
 ## Choose where Naruvi runs
@@ -55,6 +57,7 @@ Add `--install-deps`, `--install-docker`, `--firewall` or `--swap` to let an una
 | **Local** | Your own computer | `http://localhost:<port>` | App on `127.0.0.1` only |
 | **Hosted** | A VPS with a domain | `https://<domain>` | Ports 80 and 443 through the built-in Caddy gateway, automatic certificates |
 | **Behind your proxy** | Coolify, Traefik, nginx, Caddy or a tunnel you already run | `https://<domain>` | App port on `127.0.0.1` (default) or an address you choose |
+| **Tailscale** | Only your own devices, wherever they are | `https://<machine>.<network>.ts.net` | App port on `127.0.0.1` |
 
 **Local.** Nothing leaves your machine. You still sign in: other programs on the computer can reach the port. Don't forward the port to the internet; switch to Hosted instead.
 
@@ -76,6 +79,8 @@ When the server's own firewall (ufw or firewalld) is on, the installer offers to
 If port 80 or 443 is already taken, for example by Coolify, Traefik or nginx, the installer names the program. Interactively, it offers to switch to *Behind your proxy* so that program can stay. Caddy issues and renews certificates and redirects HTTP to HTTPS. The app and database publish no host ports.
 
 After starting, the installer waits for the HTTPS address to answer. If Let's Encrypt saw DNS from before you fixed it, the installer asks for the certificate again straight away instead of waiting out the back-off. If the address still doesn't answer, you can keep waiting, ask for the certificate again (a few times at most, because Let's Encrypt limits failed tries), or finish and check later with `naruvi doctor`.
+
+**Tailscale.** Only devices on your Tailscale network can open Naruvi. Install Tailscale, sign in with `sudo tailscale up`, and turn on MagicDNS and HTTPS certificates in its admin console first. The app listens on `127.0.0.1`, and the installer adds one `tailscale serve` entry; it stops if something is already served at this machine's address. The address uses the machine's name, so rename the machine in Tailscale before installing if you want another one.
 
 **Behind your proxy.** Your proxy must terminate HTTPS for the domain you enter and forward to the app port. `NARUVI_URL` is set to `https://<domain>`, so sign-in only works through that address. Choose *On this host* when the proxy runs directly on the server. Choose *In Docker or on another host* to listen on all interfaces; Docker-published ports bypass host firewalls such as ufw, so restrict the port with your provider's firewall or Docker's `DOCKER-USER` chain. Naruvi does not trust forwarded client IP headers in this mode, so sign-in rate limits apply to all clients together, which is stricter rather than weaker.
 
@@ -101,13 +106,14 @@ The installer puts a `naruvi` command in the installation directory and offers t
 | `naruvi backup` | Database, uploaded files and `.env` into `backups/<timestamp>` |
 | `naruvi version` | Installed version, and whether a newer release exists |
 | `naruvi update` | Install the newest signed release: verify, back up, migrate, roll back on failure |
+| `naruvi backup-schedule daily` | Back up by itself every day (or `weekly`, or `off`). `--copy-to DIR` also copies to another disk, `--at HH:MM` sets the time, `--keep N` how many to keep (7) |
 | `naruvi restore backups/<timestamp>` | Put a backup's database and files back |
 | `naruvi compose …` | Any `docker compose` command for this installation |
 | `naruvi uninstall` | Remove containers; keeps data volumes and files |
 
 The installation directory is a normal Compose project: `.env` sets `COMPOSE_PROJECT_NAME=naruvi` and `COMPOSE_FILE`, so plain `docker compose ps` works there too.
 
-`.env` holds the database password and the key that encrypts saved credentials. Keep it private and keep it with your backups: a database backup without it cannot decrypt stored API keys. Never use `docker compose down -v` unless you mean to delete your data. Updates replace the `naruvi` command but not your copied `compose.yaml` or mode file; `naruvi update` tells you when the bundled versions changed so you can review them. Migrations may prevent a simple downgrade; restore a backup instead.
+`.env` holds the database password and the key that encrypts saved credentials. Keep it private and keep it with your backups: a database backup without it cannot decrypt stored API keys. Scheduled backups use cron and only ever remove folders they made (`…-auto`); every copy contains the encryption key, so keep the destination private. `naruvi doctor` says when they stop working. Never use `docker compose down -v` unless you mean to delete your data. Updates replace the `naruvi` command but not your copied `compose.yaml` or mode file; `naruvi update` tells you when the bundled versions changed so you can review them. Migrations may prevent a simple downgrade; restore a backup instead.
 
 ## Updates
 

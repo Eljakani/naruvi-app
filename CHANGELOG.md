@@ -3,6 +3,30 @@
 Each release is a signed Git tag `vX.Y.Z` with a GitHub release of the same name.
 Update an installation from a terminal with `naruvi update`.
 
+## 0.7.0 — 2026-12-21
+
+### Security
+- The browser that reads job pages could be sent to a private address by a redirect: Playwright doesn't show redirected requests to the code that checks them. It now runs without any network of its own and gets every page through the checked fetcher. Affects 0.6.1 and earlier; update if other people can give your installation links, including through job-alert emails.
+
+### Added
+- **Apply with Naruvi**: reads the employer's application form, fills it from your profile, documents and saved answers, and sends it after you approve exactly what goes out. The page can't steer it: the model only sees question labels and picks from your own answers, and never controls the browser. Sign-ins, CAPTCHAs, several-page forms and private fields (bank, ID, passwords) are handed back to you, with your answers ready to copy.
+- **Insights**: applications over time, how far they get, how long replies take, and which channels, roles, languages and CVs get you interviews. Differences are only stated when they are larger than chance.
+- Import a job search from CSV or Excel, and **Add several links** at once. Neither uses AI. For links, checking the fit is a separate step that says about how many tokens it will use.
+- Interviews are records, with rounds, people, questions and notes; Naruvi can suggest questions to prepare.
+- Saved answers to common form questions, offer terms with a side-by-side comparison, and finer outcomes (no reply, process cancelled, position closed, offer declined).
+- Saved jobs are checked now and then, and marked when the posting has closed.
+- The MCP server gives AI agents your profile, CVs, cover letters and the evidence behind a fit, with tools to update applications, draft documents and add jobs. It is served over HTTP with your API key as well as locally, and has an MCP App with application, fit and CV views. See [the MCP guide](docs/MCP.md).
+- `naruvi_suggest_profile_change` lets an AI agent propose a profile change over MCP. Nothing changes until you accept it.
+- `naruvi backup-schedule` makes daily or weekly backups, keeps the newest ones and can copy them to another disk.
+- The installer has a **Tailscale** mode: HTTPS on your private network, without a domain or open ports.
+
+### Changed
+- The fit check reviews requirements against your verified facts in batches, can look up public facts about schools, companies and technologies to explain a verdict, and shows its notes in your language.
+- Actions Ask Naruvi proposes appear as cards with every field, so you can check them before approving.
+
+### Fixed
+- The installer makes the Docker Compose and Buildx plugin folders readable, so Docker finds the plugins when run as a normal user (Amazon Linux).
+
 ## 0.6.1 — 2026-11-16
 
 ### Changed

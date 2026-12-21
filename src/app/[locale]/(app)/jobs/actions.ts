@@ -7,6 +7,9 @@ import { dismissLead, getLead } from "@/server/jobs/leads"
 import { discoveredKeywords, leadParts } from "@/lib/discover"
 import { apifyStatus, discoverJobs, removeApify, saveApify } from "@/server/jobs/discover"
 import { companyBrandingFromLink, previewJob } from "@/server/jobs/ingest"
+import { addJobLink, checkFits, fitCheckUse, type AddedLink } from "@/server/jobs/bulk"
+import { MAX_LINKS } from "@/lib/job-links"
+import { getProfile } from "@/server/profile/repository"
 import { normalizeWebsite } from "@/lib/company-input"
 import { trackJob } from "@/server/applications/repository"
 import { cleanTags } from "@/lib/similar"
@@ -128,4 +131,31 @@ export async function siteLogoAction(website: string): Promise<{ ok: true; logoP
   if (!url) return { ok: false }
   const branding = await companyBrandingFromLink(url).catch(() => null)
   return { ok: true, logoPath: branding?.logo?.path ?? null }
+}
+
+/** One link of a pasted list. The browser sends them one by one, so each result shows as it lands and stopping is immediate. */
+export async function addJobLinkAction(raw: string): Promise<ActionResult<AddedLink>> {
+  const url = z.string().trim().max(2000).url().regex(/^https?:\/\//i).safeParse(raw)
+  if (!url.success) return { ok: true, data: { state: "failed", reason: "unreadable" } }
+  if (!(await getProfile())) return { ok: false, error: await serverError("createYourProfileFirst") }
+  try {
+    return { ok: true, data: await addJobLink(url.data) }
+  } catch (error) {
+    console.error("[naruvi] add link:", error instanceof Error ? error.message : error)
+    return { ok: true, data: { state: "failed", reason: "unreadable" } }
+  }
+}
+
+/** Refresh the lists once, after the last link, and say what checking the fit would use. */
+export async function finishLinksAction() {
+  revalidatePath("/jobs")
+  revalidatePath("/applications")
+  revalidatePath("/")
+  return fitCheckUse()
+}
+
+export async function checkFitsAction(jobIds: string[]): Promise<ActionResult<number>> {
+  const ids = z.array(z.string().uuid()).min(1).max(MAX_LINKS).safeParse(jobIds)
+  if (!ids.success) return { ok: false, error: await serverError("invalidJob") }
+  return { ok: true, data: await checkFits(ids.data) }
 }

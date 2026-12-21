@@ -152,10 +152,12 @@ link ─▶ ATS APIs (Greenhouse, Lever, Ashby, SmartRecruiters, LinkedIn guest)
 ```
 
 - All network access goes through `safeFetch` (public addresses only, re-checked on every redirect, size-capped, timed out).
-- The browser reader (`browser.ts`) uses temporary Playwright contexts. All page, script, API, and frame requests are fulfilled through `safeFetch`; service workers, WebSockets, downloads, non-GET requests, and heavy image/media/font resources are blocked. Rendering is limited to 25 seconds after launch, 100 requests, 3 MB per response/DOM, 24 MB of accepted response bodies, and two active browsers per process. Delayed job data is polled for up to eight seconds. It does not use the user's browser session or solve login/CAPTCHA walls.
+- The browser reader (`browser.ts`) uses temporary Playwright contexts in a Chromium without a network of its own; redirects are followed by `safeFetch`. All page, script, API, and frame requests are fulfilled through `safeFetch`; service workers, WebSockets, downloads, non-GET requests, and heavy image/media/font resources are blocked. Rendering is limited to 25 seconds after launch, 100 requests, 3 MB per response/DOM, 24 MB of accepted response bodies, and two active browsers per process. Delayed job data is polled for up to eight seconds. It does not use the user's browser session or solve login/CAPTCHA walls.
 - `npm run browser:install` installs Chromium locally; Docker includes Chromium and its system libraries. `npm run test:browser` checks delayed JavaScript/JSON extraction and private-address/write-request blocking in real Chromium using a fixture transport.
 - Every preview is traced (`runs` / `run_steps`): source used, confidence, site decision, logo source.
 - Golden evals: `evals/jobs/fixtures/*` hold captured raw responses; `npm run evals` checks company, role, language, location, description length and website offline. Capture new ones with `npm run jobs:capture -- <name> <url>` and review the expected values by hand.
+- A pasted list of links (`bulk.ts`) uses the page parsers only: no browser, AI or company research. Fit checks for them are started by the person and run two at a time.
+- Saved postings are read again now and then (`postings.ts`) and marked closed when the site says so.
 
 ## 10. Fit analysis (implemented in `src/server/analysis/`)
 
@@ -322,3 +324,19 @@ In Integrations → Decision model, choose TypeSafe Jev, Cloudflare Workers AI (
 | Writing (CV, letter, summary, angles, bullets) | Language model | Language model |
 
 The adapters in `src/server/decisions/` return the same choice, score, and yes/no results to callers. Cloudflare requests are split at 64 questions. All providers share timeout, retry, and error handling. Runs record the model and token counts.
+
+## 19. Applying on the employer's site (`src/server/apply/`)
+
+```
+open the form (guarded browser) ─▶ read fields (isolated world) ─▶ match: rules, then model → answer ids
+  ─▶ person reviews and edits ─▶ approval = hash(address, fields, values), single use
+  ─▶ open again ─▶ same form? ─▶ fill and send (fixed code) ─▶ sent | unclear | needs you
+```
+
+- `match.ts` never gives the model a value to write or a page to act on. `draft.ts` can draft an open answer from verified facts, for the person to edit.
+- `unclear` is a real outcome: when the page doesn't confirm, Naruvi says so and never sends twice by itself.
+- See [SECURITY.md](../SECURITY.md#application-forms-and-prompt-injection) for the threat model.
+
+## 20. Insights (`src/lib/outcomes.ts`)
+
+Pure functions over the stage history. A rate needs 8 sent applications, and a difference is stated only when the 90% Wilson intervals don't overlap. Reply times leave out silence and steps recorded together.

@@ -111,7 +111,7 @@ export async function testLlm(input?: unknown) {
 
 /** Everything the user owns, as one JSON document (no secrets, no binaries). */
 export async function exportAll() {
-  const [profileRows, entryRows, factRows, phrasingRows, companyRows, jobRows, applicationRows, documentRows, revisionRows, settingRows] = await Promise.all([
+  const [profileRows, entryRows, factRows, phrasingRows, companyRows, jobRows, applicationRows, documentRows, revisionRows, settingRows, interviewRows, answerRows] = await Promise.all([
     db.query.profiles.findMany(),
     db.query.entries.findMany(),
     db.query.facts.findMany(),
@@ -122,6 +122,8 @@ export async function exportAll() {
     db.query.documents.findMany(),
     db.query.revisions.findMany(),
     db.query.settings.findMany(),
+    db.query.interviews.findMany(),
+    db.query.savedAnswers.findMany(),
   ])
   return {
     format: "naruvi-export",
@@ -135,6 +137,8 @@ export async function exportAll() {
     companies: companyRows,
     jobs: jobRows,
     applications: applicationRows,
+    interviews: interviewRows,
+    savedAnswers: answerRows,
     documents: documentRows,
     revisions: revisionRows,
     settings: exportableSettings(settingRows),
