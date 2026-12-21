@@ -20,6 +20,14 @@ const LEVELS: [RegExp, string][] = [[/native|bilingual/i, "native"], [/full prof
 
 export type ExportIdentity = { fullName: string; headline: string; email: string; phone: string; location: string; links: { label: string; url: string }[] }
 
+/** Excel writes ";" where the comma is the decimal mark (French, German, Spanish…). Read from the first line, outside quotes. */
+function delimiterOf(source: string): "," | ";" | "\t" {
+  const line = (source.split(/\r?\n/).find((text) => text.trim()) ?? "").replace(/"(?:[^"]|"")*"/g, "")
+  const count = (char: string) => line.split(char).length - 1
+  if (count(";") > count(",")) return ";"
+  return count("\t") > count(",") ? "\t" : ","
+}
+
 /** RFC 4180 CSV: quoted fields, doubled quotes, newlines inside quotes. */
 export function parseCsv(text: string): Record<string, string>[] {
   const rows: string[][] = []
@@ -27,6 +35,7 @@ export function parseCsv(text: string): Record<string, string>[] {
   let field = ""
   let quoted = false
   const source = text.replace(/^﻿/, "")
+  const delimiter = delimiterOf(source)
   for (let i = 0; i < source.length; i += 1) {
     const char = source[i]
     if (quoted) {
@@ -36,7 +45,7 @@ export function parseCsv(text: string): Record<string, string>[] {
       } else if (char === '"') quoted = false
       else field += char
     } else if (char === '"') quoted = true
-    else if (char === ",") {
+    else if (char === delimiter) {
       row.push(field)
       field = ""
     } else if (char === "\n" || char === "\r") {

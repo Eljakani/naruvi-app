@@ -14,12 +14,15 @@ Install Naruvi with Docker Compose.
 
 Usage: bash install.sh [options]
 
-  --mode local|hosted|proxy   local   this computer only (http://localhost)
+  --mode local|hosted|proxy|tailscale
+                              local   this computer only (http://localhost)
                               hosted  your domain, automatic HTTPS built in
                               proxy   your domain, behind your own reverse proxy
                                       (Coolify, Traefik, nginx, Caddy…)
+                              tailscale  only your own devices, over Tailscale, with HTTPS
+                                      (Tailscale must be installed and signed in here)
   --domain NAME               public hostname for hosted/proxy (careers.example.com)
-  --port N                    app port for local/proxy (default 3000)
+  --port N                    app port for local/proxy/tailscale (default 3000)
   --bind ADDRESS              proxy mode: address the app port listens on (default 127.0.0.1)
   --dir PATH                  installation directory (default ~/.local/share/naruvi)
   --ref REF                   release tag or branch to install (default: the latest release)
@@ -42,12 +45,13 @@ RHEL (Rocky, Alma, Oracle, CentOS), Amazon Linux, Azure Linux, openSUSE/SLES, Ar
 families, and offers to install what is missing with their own packages (macOS: Homebrew). In
 hosted mode it checks DNS against this server's public address and, when ufw or firewalld is on,
 offers to open ports 80 and 443. Nothing is installed without asking (or the matching flag), and
-nothing outside the chosen directory changes except an optional `naruvi` link in ~/.local/bin.
+nothing outside the chosen directory changes except an optional `naruvi` link in ~/.local/bin and,
+in tailscale mode, one `tailscale serve` entry for this address.
 EOF
 }
 
 # ---------- options ----------
-preview=false assume_yes=false install_docker=false install_deps=false want_firewall=false want_swap=false mode= domain= port= bind= root=${NARUVI_INSTALL_DIR:-} ref=${NARUVI_REF:-}
+preview=false assume_yes=false install_docker=false install_deps=false want_firewall=false want_swap=false tailscale=false mode= domain= port= bind= root=${NARUVI_INSTALL_DIR:-} ref=${NARUVI_REF:-}
 build=false; [[ ${NARUVI_BUILD:-} != 1 ]] || build=true
 repo_url=https://github.com/Eljakani/naruvi-app.git
 need() { [[ $# -ge 2 && -n $2 ]] || { echo "Missing value for $1" >&2; exit 2; }; }
@@ -71,7 +75,7 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
-case $mode in ''|local|hosted|proxy) ;; *) echo "--mode must be local, hosted or proxy" >&2; exit 2;; esac
+case $mode in ''|local|hosted|proxy|tailscale) ;; *) echo "--mode must be local, hosted, proxy or tailscale" >&2; exit 2;; esac
 [[ $assume_yes == false || -n $mode ]] || { echo "--yes needs --mode" >&2; exit 2; }
 
 # ---------- terminal ----------
@@ -1104,11 +1108,32 @@ if [[ -z $mode ]]; then
   choose \
     'Local|On this computer only. Opens at http://localhost.' \
     'Hosted|On a server with your domain. HTTPS certificates handled for you.' \
-    'Behind your proxy|Your domain through Coolify, Traefik, nginx or another proxy you run.'
-  case $CHOICE in 1) mode=local;; 2) mode=hosted;; 3) mode=proxy;; esac
+    'Behind your proxy|Your domain through Coolify, Traefik, nginx or another proxy you run.' \
+    'Tailscale|Only your own devices, wherever they are. HTTPS included, no domain or open ports.'
+  case $CHOICE in 1) mode=local;; 2) mode=hosted;; 3) mode=proxy;; 4) mode=tailscale;; esac
+fi
+# Tailscale is the proxy here: it serves this machine's private name over HTTPS and forwards to the
+# app, which listens on 127.0.0.1 only. The name comes from Tailscale itself, never from a question.
+tailscale_name() { tailscale status --json --peers=false 2>/dev/null | tr -d '\n' | sed -n 's/.*"Self"[^}]*"DNSName": *"\([^"]*\)\.".*/\1/p'; }
+if [[ $mode == tailscale ]]; then
+  tailscale=true mode=proxy bind=127.0.0.1
+  if [[ $preview == true ]]; then domain=${domain:-this-computer.your-network.ts.net}
+  else
+    command -v tailscale >/dev/null || fail 'Tailscale is not installed on this machine.' \
+      'Install it (https://tailscale.com/download), sign in with: sudo tailscale up' 'Then run the installer again.'
+    domain=$(tailscale_name || true)
+    [[ -n $domain ]] || fail 'Tailscale is not connected, or its device names (MagicDNS) are off.' \
+      'Sign in with: sudo tailscale up' 'Turn on MagicDNS and HTTPS certificates: https://login.tailscale.com/admin/dns' 'Then run the installer again.'
+    # Something already served at this address would be replaced: leave it alone.
+    if tailscale serve status 2>/dev/null | grep -qF "https://$domain"; then
+      fail "Tailscale already serves something at https://$domain." \
+        'See it with: tailscale serve status' 'Free it with: tailscale serve reset   (removes every address served from this machine), then run the installer again.'
+    fi
+  fi
 fi
 mode_name() { case $1 in local) echo 'Local';; hosted) echo 'Hosted (built-in HTTPS)';; proxy) echo 'Behind your proxy';; esac; }
 mode_label=$(mode_name "$mode")
+[[ $tailscale == false ]] || mode_label='Tailscale'
 check ok 'Mode' "$mode_label"
 if [[ $mode == hosted && $preview == false && $resume == false ]]; then
   # Hosted runs its own gateway on 80 and 443. A proxy already there (Coolify, Traefik, nginx…) can
@@ -1151,7 +1176,7 @@ if [[ $mode != local ]]; then
       say_problem "$(domain_problem "$domain")"; domain=; continue
     fi
     url="https://$domain"
-    [[ $preview == false ]] || break
+    [[ $preview == false && $tailscale == false ]] || break
     review_dns
     [[ $DOMAIN_CHANGED == true ]] || break
     domain=
@@ -1217,7 +1242,8 @@ case $mode in
           [[ $open_firewall == false ]] || kv 'Firewall' "open TCP 80 and 443 in $firewall"
           [[ $low_ports == false ]] || kv 'Ports' 'let rootless Docker use 80 and 443'
           [[ -z $cloud ]] || kv 'Cloud' "TCP 80 and 443 must be open in $(cloud_firewall)";;
-  proxy) kv 'App listens' "$bind:$port"; kv 'Your proxy' "forward $domain → http://$( [[ $bind == 0.0.0.0 ]] && echo '<this-host>' || echo 127.0.0.1 ):$port";;
+  proxy) if [[ $tailscale == true ]]; then kv 'Reachable' 'only from devices on your Tailscale network'; kv 'HTTPS' 'certificate from Tailscale'
+         else kv 'App listens' "$bind:$port"; kv 'Your proxy' "forward $domain → http://$( [[ $bind == 0.0.0.0 ]] && echo '<this-host>' || echo 127.0.0.1 ):$port"; fi;;
 esac
 kv 'Directory' "$root"
 kv 'Version' "$ref"
@@ -1273,7 +1299,8 @@ cp "$root/source/deploy/$overlay" "$root/$overlay"
   printf 'SETTINGS_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
   case $mode in
     hosted) printf 'NARUVI_DOMAIN=%s\nNARUVI_TRUST_PROXY=on\n' "$domain";;
-    proxy) printf 'NARUVI_PORT=%s\nNARUVI_BIND=%s\n' "$port" "$bind";;
+    proxy) printf 'NARUVI_PORT=%s\nNARUVI_BIND=%s\n' "$port" "$bind"
+      [[ $tailscale == false ]] || printf 'NARUVI_TAILSCALE=on\n';;
     local) printf 'NARUVI_PORT=%s\n' "$port";;
   esac
 } > "$root/.env.new"
@@ -1328,6 +1355,17 @@ run_attempts=2 run_retry_hook=restart_stack
 run 'Start and migrate database' "$root/naruvi" wait-ready
 run_attempts=1 run_retry_hook= run_hint=
 rm -f "$root/.installing"
+
+# ---------- tailscale ----------
+[[ $(saved NARUVI_TAILSCALE) != on ]] || tailscale=true
+if [[ $tailscale == true ]]; then
+  # Root may always do this; others only when they are Tailscale's operator on this machine.
+  if tailscale serve --bg "$port" >> "$log" 2>&1 </dev/null || as_root tailscale serve --bg "$port" >> "$log" 2>&1 </dev/null; then check ok 'Tailscale' "serves $url"
+  else
+    check warn 'Tailscale' 'could not serve the address'
+    note "    Turn on HTTPS certificates at https://login.tailscale.com/admin/dns, then run: sudo tailscale serve --bg $port"
+  fi
+fi
 
 # ---------- reach the address ----------
 probe_url=$url/login

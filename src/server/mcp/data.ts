@@ -23,6 +23,7 @@ import { getDocumentDefaults } from "@/server/settings/service"
 import { getTemplate } from "@/server/templates/service"
 import { listEvents, setNotes } from "@/server/tracking/service"
 import { NotFound } from "@/server/integrations/api"
+import { suggestProfileChange } from "@/server/profile/suggestions"
 import { cvText, entrySummary, fitDetail, letterText, profileSummary, styleSummary, type FitFilter } from "./shape"
 import type { NaruviData } from "./server"
 
@@ -250,5 +251,10 @@ export const naruviData: NaruviData = {
     refresh()
     return { saved: true, jobId: saved.id, applicationId: saved.applicationId, title: draft.title, company: draft.company, fitCheckRunning: saved.checking }
   },
-}
 
+  async suggestProfileChange(change, reason) {
+    const saved = await suggestProfileChange(change, reason)
+    refresh()
+    return saved
+  },
+}

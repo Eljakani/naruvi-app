@@ -35,6 +35,7 @@ export function fake() {
     draftEmail: record("draftEmail", { sent: false, subject: "Following up", body: "Hello" }),
     saveJobLead: record("saveJobLead"),
     addJob: record("addJob"),
+    suggestProfileChange: record("suggestProfileChange"),
   }
   return { data, calls }
 }

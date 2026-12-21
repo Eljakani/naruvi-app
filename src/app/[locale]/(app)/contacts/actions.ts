@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { contactsFromRows } from "@/lib/contact-import"
-import { parseCsv } from "@/lib/linkedin-export"
+import { readSpreadsheet } from "@/server/assets/spreadsheet"
 import { analyzeJob } from "@/server/applications/repository"
 import { MissingWebsite, deleteContact, findEmail, importContacts, linkContact, saveContact, saveEmailFinder, startSpontaneous, unlinkContact, type ContactInput } from "@/server/contacts/repository"
 import { serverError } from "@/i18n/server-errors"
@@ -42,16 +42,7 @@ export async function importContactsAction(formData: FormData): Promise<Result<{
   if (!(file instanceof File) || !file.size) return { ok: false, message: await serverError("chooseACsvOr") }
   if (file.size > 10 * 1024 * 1024) return { ok: false, message: await serverError("fileOver10") }
   try {
-    const bytes = Buffer.from(await file.arrayBuffer())
-    let rows: Record<string, string>[]
-    if (bytes[0] === 0x50 && bytes[1] === 0x4b) {
-      const { readSheet } = await import("read-excel-file/node")
-      const sheet = await readSheet(bytes)
-      const [header, ...body] = sheet.map((row) => row.map((cell) => (cell === null || cell === undefined ? "" : String(cell))))
-      rows = body.map((cells) => Object.fromEntries((header ?? []).map((name, index) => [name, cells[index] ?? ""])))
-    } else {
-      rows = parseCsv(bytes.toString("utf8"))
-    }
+    const rows = await readSpreadsheet(Buffer.from(await file.arrayBuffer()))
     const { contacts, skipped } = contactsFromRows(rows)
     if (!contacts.length) return { ok: false, message: await serverError("noContactsFoundThe") }
     const result = await importContacts(contacts)

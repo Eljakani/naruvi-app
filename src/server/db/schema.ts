@@ -258,6 +258,10 @@ export const jobs = pgTable(
     tags: text().array().notNull().default(sql`'{}'::text[]`),
     /** Against the person's search goals: ok / check / blocked, "none" when there's nothing to check (see src/server/jobs/goals.ts). */
     goalVerdict: text(),
+    /** Whether the posting is still online (see src/server/jobs/postings.ts): last look, looks in a row that found it gone, and since when. */
+    postingCheckedAt: timestamp({ withTimezone: true }),
+    postingMisses: integer().notNull().default(0),
+    postingClosedAt: timestamp({ withTimezone: true }),
     /**
      * Search over title, location and the posting. The "simple" configuration
      * has no language rules, so every language is searchable the same way.
@@ -294,6 +298,14 @@ export const applications = pgTable(
     /** What to do next ("Follow up with the recruiter") and when. */
     nextStep: text().notNull().default(""),
     nextStepDue: timestamp({ withTimezone: true }),
+    /** Where it was sent ("LinkedIn", "Company site", "Referral"), in the person's words. */
+    channel: text().notNull().default(""),
+    /** The kind of role ("DevOps", "Security"), in the person's words. Compared in Insights. */
+    roleType: text().notNull().default(""),
+    /** Why it ended, finer than the status (see src/lib/outcomes.ts). Empty while open or unknown. */
+    outcomeReason: text().notNull().default(""),
+    /** The terms offered, to compare offers side by side (see src/lib/offer.ts). */
+    offer: jsonb().$type<Record<string, unknown>>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -425,6 +437,32 @@ export const settings = pgTable("settings", {
 /* ------------------------------------------------------------------ */
 /* application_events: every status change, manual or automatic        */
 /* ------------------------------------------------------------------ */
+
+/** One conversation in a hiring process: a round, who was there, what was asked, how it went. */
+export const interviews = pgTable(
+  "interviews",
+  {
+    id: id(),
+    applicationId: uuid().notNull().references(() => applications.id, { onDelete: "cascade" }),
+    /** screening, technical, case, manager, panel, final, other (see src/lib/interviews.ts). */
+    kind: text().notNull().default("other"),
+    scheduledAt: timestamp({ withTimezone: true }),
+    durationMinutes: integer(),
+    /** Names and roles, as written. */
+    interviewers: text().notNull().default(""),
+    /** A link, a phone number or an address. */
+    place: text().notNull().default(""),
+    /** What to prepare, before; what was asked and how it went, after. */
+    preparation: text().notNull().default(""),
+    questions: text().notNull().default(""),
+    debrief: text().notNull().default(""),
+    /** pending, passed, failed, cancelled */
+    result: text().notNull().default("pending"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.applicationId, t.scheduledAt), index().on(t.scheduledAt)],
+)
 
 export const applicationEvents = pgTable(
   "application_events",
@@ -611,4 +649,68 @@ export const applicationContacts = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.applicationId, t.contactId), index().on(t.contactId)],
+)
+
+/* ------------------------------------------------------------------ */
+/* applying: reusable answers, web forms                                */
+/* ------------------------------------------------------------------ */
+
+/** Answers to questions forms keep asking (notice period, work permit…), in the person's own words. */
+export const savedAnswers = pgTable(
+  "saved_answers",
+  {
+    id: id(),
+    question: text().notNull(),
+    answer: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("saved_answers_question_unique").on(sql`lower(${t.question})`)],
+)
+
+/** One company form: what it asks, the answers under review, and what happened. See src/server/apply. */
+export const applyForms = pgTable(
+  "apply_forms",
+  {
+    id: id(),
+    applicationId: uuid().notNull().references(() => applications.id, { onDelete: "cascade" }),
+    /** See APPLY_STATES and APPLY_PROBLEMS in src/lib/apply.ts. */
+    state: text().notNull().default("review"),
+    problem: text().notNull().default(""),
+    url: text().notNull(),
+    /** The only hosts answers may be sent to. */
+    hosts: text().array().notNull().default(sql`'{}'::text[]`),
+    /** The form as read. Untrusted input. */
+    form: jsonb().$type<Record<string, unknown>>().notNull(),
+    answers: jsonb().$type<Record<string, unknown>>().notNull(),
+    /** The exact document revisions that would be attached. */
+    cvRevisionId: uuid().references(() => revisions.id, { onDelete: "set null" }),
+    letterRevisionId: uuid().references(() => revisions.id, { onDelete: "set null" }),
+    /** What was approved, as a hash of everything that leaves; set once, when sending starts. */
+    approvedHash: text().notNull().default(""),
+    sentAt: timestamp({ withTimezone: true }),
+    refused: text().array().notNull().default(sql`'{}'::text[]`),
+    /** Last view of the page (PNG, base64). Holds personal details: never in exports or logs. */
+    screenshot: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.applicationId, t.createdAt)],
+)
+
+/** Profile changes proposed by an agent over MCP. Nothing changes until the person accepts one. */
+export const profileSuggestions = pgTable(
+  "profile_suggestions",
+  {
+    id: id(),
+    entryId: uuid().references(() => entries.id, { onDelete: "cascade" }),
+    /** See src/lib/profile-suggestions.ts. */
+    kind: text().notNull(),
+    content: jsonb().$type<Record<string, unknown>>().notNull(),
+    reason: text().notNull().default(""),
+    state: text().notNull().default("new"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index().on(t.state, t.createdAt)],
 )

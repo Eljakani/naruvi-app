@@ -108,6 +108,7 @@ The guided installer asks where Naruvi runs, then sets it up:
 - **Local:** on this computer.
 - **Hosted:** on your domain, with automatic HTTPS.
 - **Behind your proxy:** Coolify, Traefik, or nginx.
+- **Tailscale:** only your own devices, with HTTPS and no domain.
 
 It ends with a private owner setup link. After that, the `naruvi` command handles status, logs, backups, and updates. To try the installer screens without installing anything, run it with `--preview`. See the [installation guide](docs/INSTALLATION.md) for details.
 
@@ -198,7 +199,7 @@ Its key appears under **Integrations → API & browser extension**, where you ca
     <td valign="top">
       <img src="public/mascot/web/planning-next-step.webp" alt="" width="64" /><br />
       <strong>Keep applications moving</strong><br />
-      <sub>Track stages, next steps, interviews, and offers. The dashboard shows what needs you and how far your applications get.</sub>
+      <sub>Fill application forms from your answers and send them once you approve. Track stages, interviews, and offers, and see what gets you replies.</sub>
     </td>
     <td valign="top">
       <img src="public/mascot/web/good-news-mail.webp" alt="" width="64" /><br />

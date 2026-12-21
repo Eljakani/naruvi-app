@@ -95,7 +95,7 @@ class InstallerTest(unittest.TestCase):
                                     stdout=slave, stderr=slave, env=env, preexec_fn=terminal)
             os.close(slave)
             prompts = [('Install Docker now?', install_docker)] if install_docker else []
-            prompts += [('Choose 1-3', mode)]
+            prompts += [('Choose 1-4', mode)]
             if firewall:
                 prompts += [('Open ports 80 and 443 in ufw?', firewall)]
             if mode in ('2', '3'):
@@ -123,6 +123,7 @@ class InstallerTest(unittest.TestCase):
                         try:
                             data = os.read(master, 65536).decode()
                         except OSError:
+                            proc.wait(timeout=5)  # the terminal closes a moment before the process ends
                             break
                         output += data
                         pending += data
@@ -474,6 +475,79 @@ class InstallerTest(unittest.TestCase):
             self.assertEqual(behind.returncode, 1)
             self.assertIn('migrations are not applied', behind.stdout)
             self.assertEqual(self.unattended(base, 'naruvi', 'start').returncode, 0)
+
+    TAILSCALE = ('#!/bin/sh\ncase "$*" in\n'
+                 '  "status --json"*) [ -z "$TEST_TAILSCALE_OFF" ] || { echo "{}"; exit 1; }\n'
+                 '    printf \'{\\n  "BackendState": "Running",\\n  "Self": {\\n    "HostName": "box",\\n    "DNSName": "box.example-net.ts.net."\\n  }\\n}\\n\';;\n'
+                 '  "serve status"*) printf "%s" "$TEST_TAILSCALE_SERVED";;\n'
+                 '  serve*) echo "$*" >> "$MOCK_LOG";;\n'
+                 'esac\n')
+
+    def with_mock(self, base, name, content):
+        self.unattended(base, '--mode', 'nothing')  # refused right away: only creates the mocks
+        (base / 'bin' / name).write_text(content)
+        (base / 'bin' / name).chmod(0o700)
+
+    def test_tailscale_serves_this_machines_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            log = base / 'serve.log'
+            self.with_mock(base, 'tailscale', self.TAILSCALE)
+            result = self.unattended(base, '--mode', 'tailscale', '--port', '3456', MOCK_LOG=str(log))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            env = (base / 'installation' / '.env').read_text()
+            for line in ('NARUVI_MODE=proxy', 'NARUVI_URL=https://box.example-net.ts.net', 'NARUVI_BIND=127.0.0.1', 'NARUVI_TAILSCALE=on'):
+                self.assertIn(line, env)
+            self.assertEqual(log.read_text(), 'serve --bg 3456\n')
+
+    def test_tailscale_problems_stop_before_installing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            log = base / 'serve.log'
+            self.with_mock(base, 'tailscale', self.TAILSCALE)
+            off = self.unattended(base, '--mode', 'tailscale', '--port', '3456', MOCK_LOG=str(log), TEST_TAILSCALE_OFF='1')
+            self.assertIn('Tailscale is not connected', off.stdout + off.stderr)
+            taken = self.unattended(base, '--mode', 'tailscale', '--port', '3456', MOCK_LOG=str(log), TEST_TAILSCALE_SERVED='https://box.example-net.ts.net (tailnet only)')
+            self.assertIn('already serves something', taken.stdout + taken.stderr)
+            self.assertNotEqual(off.returncode * taken.returncode, 0)
+            self.assertFalse(log.exists())
+            self.assertFalse((base / 'installation' / '.env').exists())
+
+    def test_scheduled_backups(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            table = base / 'crontab'
+            table.write_text('0 1 * * * something-else\n')
+            self.with_mock(base, 'crontab', '#!/bin/sh\nif [ "$1" = -l ]; then cat "$MOCK_CRON"; else cat > "$MOCK_CRON.new"; mv "$MOCK_CRON.new" "$MOCK_CRON"; fi\n')
+            self.assertEqual(self.unattended(base, '--mode', 'local', '--port', '3456').returncode, 0)
+            manager = lambda *arguments, **more: self.unattended(base, 'naruvi', *arguments, MOCK_CRON=str(table), **more)
+            copy = base / 'copy'
+            for _ in range(2):  # set twice: still one line
+                done = manager('backup-schedule', 'daily', '--keep', '2', '--at', '04:30', '--copy-to', str(copy))
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            lines = table.read_text().splitlines()
+            self.assertEqual(len(lines), 2)
+            self.assertEqual(lines[0], '0 1 * * * something-else')
+            self.assertTrue(lines[1].startswith('30 04 * * * '))
+            self.assertEqual(manager('backup-schedule', 'daily', '--at', '25:00').returncode, 2)
+
+            backups = base / 'installation' / 'backups'
+            for name in ('20200101-000000-auto', '20200102-000000-auto', '20200103-000000'):
+                (backups / name).mkdir()
+            result = manager('backup', '--scheduled')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            kept = sorted(item.name for item in backups.iterdir() if item.is_dir())
+            self.assertEqual(len(kept), 3, kept)  # two scheduled ones and the one made by hand
+            self.assertIn('20200103-000000', kept)
+            self.assertNotIn('20200101-000000-auto', kept)
+            self.assertEqual(len([item for item in copy.iterdir() if item.is_dir()]), 1)
+
+            (copy / '.naruvi-backups').unlink()  # the disk isn't there
+            missing = manager('backup', '--scheduled')
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn('is not available', missing.stdout)
+            self.assertEqual(manager('backup-schedule', 'off').returncode, 0)
+            self.assertEqual(table.read_text(), '0 1 * * * something-else\n')
 
     def test_non_interactive_requires_mode(self):
         result = subprocess.run(['bash', str(REPO / 'install.sh'), '--yes'], capture_output=True, text=True, timeout=10)

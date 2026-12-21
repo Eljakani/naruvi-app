@@ -178,6 +178,7 @@ The client reads freely. Tools that change data or run Naruvi's AI say so in the
 | `naruvi_draft_email` AI | Reply, follow-up, thank-you or application email from the real thread. Returns a draft; you send it from Naruvi |
 | `naruvi_save_job_lead` ✎ | Add a posting link to Job leads for review |
 | `naruvi_add_job` ✎ | Read a posting from a link or text, save it and start tracking it |
+| `naruvi_suggest_profile_change` ✎ | Propose a change to the profile, with the reason. It waits on the Profile page; nothing changes until you accept it |
 
 ✎ changes data · AI runs the language model configured in Naruvi (fit analysis and documents can take a minute or two).
 

@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/page-header"
 import { AddJobDialog } from "@/components/jobs/add-job-dialog"
 import { EntryLogo } from "@/components/profile/entry-logo"
 import { FitRing } from "@/components/applications/fit-ring"
+import { ImportApplicationsDialog } from "@/components/tracking/import-applications"
 import { Board } from "@/components/tracking/board"
 import { ArchiveAllButton, ArchiveButton, NextStep } from "@/components/tracking/next-step"
 import { Badge } from "@/components/ui/badge"
@@ -37,7 +38,7 @@ export default function ApplicationsPage({ searchParams }: PageProps<"/[locale]/
       <PageHeader
         title={t("title")}
         description={t("description")}
-        actions={<AddJobDialog trigger={<Button><PlusIcon /> {t("addJob")}</Button>} />}
+        actions={<><ImportApplicationsDialog /><AddJobDialog trigger={<Button><PlusIcon /> {t("addJob")}</Button>} /></>}
       />
       <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
         <List searchParams={searchParams} />

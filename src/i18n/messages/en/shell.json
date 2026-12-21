@@ -157,6 +157,7 @@
       "dashboard": { "title": "Dashboard", "description": "Pipeline and next actions" },
       "jobs": { "title": "Jobs", "description": "New postings to look at, not tracked yet" },
       "applications": { "title": "Applications", "description": "Every job you're pursuing, saved to offer" },
+      "insights": { "title": "Insights", "description": "What gets you interviews" },
       "companies": { "title": "Companies", "description": "Every job and application per company" },
       "contacts": { "title": "Contacts", "description": "Recruiters, HR and hiring managers" },
       "profile": { "title": "Profile", "description": "Verified facts — the source of truth" },

@@ -36,6 +36,26 @@ Public URL imports resolve DNS once per redirect and pin the actual HTTP(S) conn
 
 Regression commands: `node --conditions=react-server --import tsx scripts/test-api-security.mts` (disposable database schema) and `node --conditions=react-server --import tsx scripts/test-safe-fetch.mts` (intercepted transport; no private network probes).
 
+## Browser isolation
+
+Chromium is used in two places. Both start it with a minimal environment (no secrets), a fresh profile, WebRTC, QUIC and its own DNS off, and Chromium's sandbox where the system allows it. In containers without user namespaces the sandbox can't start, and it runs without one.
+
+- **Reading a posting** (`src/server/jobs/browser.ts`): Chromium has no network. Every request is answered by the public-address fetcher above, and redirects are followed there, never handed to Chromium. Up to 0.6.1 redirects were passed on, and a posting could use one to reach a private address.
+- **Application forms** (`src/server/browser/guard.ts`): traffic goes through a local proxy that refuses private addresses, connects to the exact address it checked, and before anything is filled is limited to the sites the form needs.
+
+## Application forms and prompt injection
+
+A form is written by a stranger, so the design does not depend on a model resisting it:
+
+- The model never drives the browser. It receives question labels and a list of the person's own answers, and returns answer ids. Anything else is discarded. Contact details are matched by fixed rules, not by the model.
+- Fixed code types and clicks. Passwords, bank, card and identity-document fields are never filled; health, ethnicity, gender and similar questions are never answered automatically. Hidden and tiny fields are counted and left empty.
+- Approval covers a hash of the address, every field and every value, and works once. Any change to the form or an answer cancels it.
+- Sign-ins, CAPTCHAs, several-page forms and unexpected questions stop the process and go to the person.
+
+What remains: an approved application does reach the site it was approved for, and a well-written question can still ask for something the person would rather not share. The review step is the control for that.
+
+Regression commands: `npm run test:browser`, `npm run test:apply-browser` (hostile pages against real Chromium), `npm run test:apply` and `npm run test:links` (each needs an empty disposable database).
+
 ## Expensive browser workflows and image decoding
 
 Assistant requests have a 16 MiB streamed body cap, a 20,000-character cap per text part, a 256 KiB aggregate non-file conversation cap, a ten-second body-read deadline, and 12 requests/minute. Existing attachment type/count/byte checks remain in place. PDF previews have a 64 KiB JSON cap, the same read deadline, and 30 requests/minute. Each workflow admits at most two concurrent requests per process and uses atomic database admission across instances, including during body intake. The database lease expires after four minutes to recover from crashed processes; local admission remains held until completion. This is workload admission, not a sandbox for arbitrary PDF execution.

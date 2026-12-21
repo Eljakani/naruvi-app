@@ -17,7 +17,7 @@ test("the server lists profile, fit, document and workflow tools with read-only 
   const client = await connect(fake().data)
   const { tools } = await client.listTools()
   const names = tools.map((tool) => tool.name)
-  for (const name of ["naruvi_get_profile", "naruvi_list_profile_entries", "naruvi_get_fit_analysis", "naruvi_list_documents", "naruvi_get_cv", "naruvi_get_cv_style", "naruvi_set_application_notes", "naruvi_run_fit_analysis", "naruvi_generate_cv", "naruvi_revise_cv", "naruvi_draft_email", "naruvi_add_job"]) assert.ok(names.includes(name), name)
+  for (const name of ["naruvi_get_profile", "naruvi_list_profile_entries", "naruvi_get_fit_analysis", "naruvi_list_documents", "naruvi_get_cv", "naruvi_get_cv_style", "naruvi_set_application_notes", "naruvi_run_fit_analysis", "naruvi_generate_cv", "naruvi_revise_cv", "naruvi_draft_email", "naruvi_add_job", "naruvi_suggest_profile_change"]) assert.ok(names.includes(name), name)
   const byName = new Map(tools.map((tool) => [tool.name, tool]))
   assert.equal(byName.get("naruvi_get_fit_analysis")?.annotations?.readOnlyHint, true)
   assert.equal(byName.get("naruvi_generate_cv")?.annotations?.readOnlyHint, false)
