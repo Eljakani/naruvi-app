@@ -46,14 +46,14 @@ export function approvalHash(row: Pick<Row, "id" | "url" | "hosts" | "form" | "a
   ])).digest("hex")
 }
 
-async function currentDocuments(applicationId: string, language: string) {
+export async function currentDocuments(applicationId: string, language: string) {
   const rows = await db.select({ kind: documents.kind, language: documents.language, revisionId: documents.currentRevisionId }).from(documents).where(eq(documents.applicationId, applicationId))
   const pick = (kind: "cv" | "cover_letter") => (rows.find((row) => row.kind === kind && row.language === language && row.revisionId) ?? rows.find((row) => row.kind === kind && row.revisionId))?.revisionId ?? null
   return { cv: pick("cv"), letter: pick("cover_letter") }
 }
 
 /** What is known about the person, limited to what application forms ask for. */
-async function profileValues(cv: string | null, letterId: string | null): Promise<ProfileValues> {
+export async function profileValues(cv: string | null, letterId: string | null): Promise<ProfileValues> {
   const profile = await getProfile()
   if (!profile) return {}
   const [firstName = "", ...rest] = profile.fullName.trim().split(/\s+/)
@@ -159,7 +159,7 @@ export async function sendApprovedForm(formId: string, hash: string, deps: Depen
   }
 }
 
-async function markSent(applicationId: string, host: string) {
+export async function markSent(applicationId: string, host: string) {
   const [application] = await db.select({ status: applications.status, channel: applications.channel }).from(applications).where(eq(applications.id, applicationId))
   if (!application) return
   if (["draft", "parsed", "analyzed", "generated", "ready"].includes(application.status)) await moveApplication(applicationId, "submitted", `Sent through the form on ${host}`)

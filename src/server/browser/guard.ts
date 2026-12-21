@@ -10,8 +10,8 @@ const MAX_BYTES = 80 * 1024 * 1024
 
 export type Guard = {
   url: string
-  /** From now on only these hosts (`URL.host`) are reachable; open connections to others are cut. */
-  lock: (hosts: string[]) => void
+  /** From now on only these hosts (`URL.host`), or those `also` accepts, are reachable; open connections to others are cut. */
+  lock: (hosts: string[], also?: (host: string) => boolean) => void
   /** Hosts that were asked for and refused after locking. */
   refused: Set<string>
   close: () => Promise<void>
@@ -25,11 +25,12 @@ export type Guard = {
  */
 export async function openGuard(resolve: (url: URL) => Promise<{ address: string; port?: number }> = resolvePublicAddress): Promise<Guard> {
   let allowed: Set<string> | null = null
+  let also: ((host: string) => boolean) | null = null
   let bytes = 0
   const refused = new Set<string>()
   const open = new Map<Socket, string>()
   const permitted = (host: string) => {
-    if (!allowed || allowed.has(host)) return true
+    if (!allowed || allowed.has(host) || also?.(host)) return true
     refused.add(host)
     return false
   }
@@ -93,9 +94,10 @@ export async function openGuard(resolve: (url: URL) => Promise<{ address: string
   return {
     url: `http://127.0.0.1:${address.port}`,
     refused,
-    lock(hosts) {
+    lock(hosts, rule) {
       allowed = new Set(hosts)
-      for (const [socket, host] of open) if (!allowed.has(host)) socket.destroy()
+      also = rule ?? null
+      for (const [socket, host] of open) if (!allowed.has(host) && !also?.(host)) socket.destroy()
     },
     close: () => new Promise<void>((done) => {
       for (const socket of open.keys()) socket.destroy()

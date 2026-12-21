@@ -513,6 +513,26 @@ class InstallerTest(unittest.TestCase):
             self.assertFalse(log.exists())
             self.assertFalse((base / 'installation' / '.env').exists())
 
+    def test_update_on_the_published_image(self):
+        """Every image is pinned by digest here, so there are none to keep a "-previous" tag of."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            installed = self.unattended(base, '--mode', 'local', '--port', '3456')
+            self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+            root = base / 'installation'
+            env = root / '.env'
+            env.write_text(env.read_text().replace(':build.yaml', '').replace('NARUVI_IMAGE=naruvi-app:source', 'NARUVI_IMAGE=ghcr.io/eljakani/naruvi-app@sha256:1'))
+            (root / 'source' / '.git').mkdir()
+            (root / 'source' / 'package.json').write_text('{\n  "version": "9.9.8",\n}\n')
+            docker = base / 'bin' / 'docker'
+            docker.write_text(docker.read_text().replace('case "$*" in\n', 'case "$*" in\n  *"config --images"*) echo "ghcr.io/eljakani/naruvi-app@sha256:1"; echo "pgvector/pgvector:pg17@sha256:2";;\n  "image inspect"*) echo "ghcr.io/eljakani/naruvi-app@sha256:3";;\n', 1))
+            git = base / 'bin' / 'git'
+            git.write_text(git.read_text().replace('case "$*" in ', 'case "$*" in *checkout*) printf \'{\\n  "version": "9.9.9",\\n}\\n\' > source/package.json;; ', 1))
+            result = self.unattended(base, 'naruvi', 'update', 'v9.9.9', '--yes')
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('Updated to 9.9.9', result.stdout)
+            self.assertIn('NARUVI_IMAGE=ghcr.io/eljakani/naruvi-app@sha256:3', env.read_text())
+
     def test_scheduled_backups(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

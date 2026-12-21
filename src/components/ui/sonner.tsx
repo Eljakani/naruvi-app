@@ -47,6 +47,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           icon: "!text-popover-foreground",
         },
       }}
+      // Toasts stay clear of the assistant: beside its dock on wide screens, above its input on phones, where it fills the screen.
+      offset={props.dir === "rtl" ? { left: "calc(var(--assistant-dock, 0px) + 24px)" } : { right: "calc(var(--assistant-dock, 0px) + 24px)" }}
+      mobileOffset={{ bottom: "calc(var(--assistant-cover, 0px) + 16px)" }}
       {...props}
     />
   )

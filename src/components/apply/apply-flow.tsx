@@ -2,10 +2,10 @@
 
 import { useMemo, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { AlertTriangleIcon, CheckIcon, CircleCheckBigIcon, CopyIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HandIcon, ListChecksIcon, LockIcon, RotateCwIcon, SendIcon, SparklesIcon } from "lucide-react"
+import { AlertTriangleIcon, BotIcon, CheckIcon, CircleCheckBigIcon, CopyIcon, ExternalLinkIcon, EyeIcon, FileTextIcon, HandIcon, ListChecksIcon, LockIcon, RotateCwIcon, SendIcon, SparklesIcon } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
-import { draftFormAnswerAction, prepareFormAction, saveAnswerAction, saveFormAnswersAction, sendFormAction, settleFormAction } from "@/app/[locale]/(app)/applications/apply-actions"
+import { draftFormAnswerAction, prepareFormAction, saveAnswerAction, saveFormAnswersAction, sendFormAction, settleFormAction, startLiveAction } from "@/app/[locale]/(app)/applications/apply-actions"
 import { Alert, AlertDescription, AlertTitle } from "@/components/reui/alert"
 import { Badge } from "@/components/reui/badge"
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from "@/components/reui/frame"
@@ -20,14 +20,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { blockers as findBlockers, isPersonalField, isPrivateField, type Answers, type FieldAnswer, type FormField } from "@/lib/apply"
+import type { LiveRecord } from "@/server/apply/live-service"
 import type { CurrentForm } from "@/server/apply/service"
+import { LiveApply } from "./live-apply"
 
 type Form = Omit<CurrentForm, "sentAt" | "createdAt"> & { sentAt: string | null; createdAt: string }
 type T = ReturnType<typeof useTranslations<"apply">>
 const filled = (answer: FieldAnswer | undefined) => Boolean(answer && answer.value !== null && answer.value !== "" && answer.value !== false && !(Array.isArray(answer.value) && !answer.value.length))
 
 /** Read the form, review every answer, approve once. The page's own words are always shown as quotes from the page. */
-export function ApplyFlow({ applicationId, host, link, alreadySent, canDraft, form }: { applicationId: string; host: string | null; link: string | null; alreadySent: boolean; canDraft: boolean; form: Form | null }) {
+export function ApplyFlow({ applicationId, host, link, alreadySent, canDraft, canLive, form, live }: { applicationId: string; host: string | null; link: string | null; alreadySent: boolean; canDraft: boolean; canLive: boolean; form: Form | null; live: LiveRecord | null }) {
   const t = useTranslations("apply")
   const router = useRouter()
   const [pending, startTransition] = useTransition()
@@ -36,6 +38,18 @@ export function ApplyFlow({ applicationId, host, link, alreadySent, canDraft, fo
     if (!result.ok) toast.error(result.message)
     router.refresh()
   })
+  const [starting, startLive] = useTransition()
+  // The newest attempt wins: a live session started after the last form reading is what the person sees.
+  const [choosing, setChoosing] = useState(false)
+  const showLive = !choosing && live && (live.running || !form || live.createdAt > form.createdAt)
+  const goLive = () => startLive(async () => {
+    const result = await startLiveAction(applicationId)
+    if (!result.ok) toast.error(result.message)
+    setChoosing(false)
+    router.refresh()
+  })
+  const classic = () => { setChoosing(false); prepare() }
+  if (showLive) return <LiveApply key={live.id} applicationId={applicationId} record={live} onRestart={goLive} onClassic={classic} />
   const step = !form ? 1 : form.state === "review" ? 2 : form.state === "needs_you" ? 2 : 3
   return (
     <div className="grid gap-6">
@@ -52,14 +66,15 @@ export function ApplyFlow({ applicationId, host, link, alreadySent, canDraft, fo
           ))}
         </StepperNav>
       </Stepper>
-      {!form ? <Start t={t} host={host} pending={pending} alreadySent={alreadySent} onStart={prepare} /> : null}
-      {form?.state === "review" ? <Review t={t} form={form} applicationId={applicationId} canDraft={canDraft} rereading={pending} onReread={prepare} /> : null}
-      {form && form.state !== "review" ? <Outcome t={t} form={form} applicationId={applicationId} link={link} pending={pending} onRetry={prepare} /> : null}
+      {!form || choosing ? <Start t={t} host={host} pending={pending} starting={starting} canLive={canLive} alreadySent={alreadySent} onStart={classic} onLive={goLive} /> : null}
+      {form?.state === "review" && !choosing ? <Review t={t} form={form} applicationId={applicationId} canDraft={canDraft} rereading={pending} onReread={prepare} /> : null}
+      {form && form.state !== "review" && !choosing ? <Outcome t={t} form={form} applicationId={applicationId} link={link} pending={pending} onRetry={prepare} /> : null}
     </div>
   )
 }
 
-function Start({ t, host, pending, alreadySent, onStart }: { t: T; host: string | null; pending: boolean; alreadySent: boolean; onStart: () => void }) {
+function Start({ t, host, pending, starting, canLive, alreadySent, onStart, onLive }: { t: T; host: string | null; pending: boolean; starting: boolean; canLive: boolean; alreadySent: boolean; onStart: () => void; onLive: () => void }) {
+  const press = "w-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 sm:w-fit"
   return (
     <Frame>
       <FramePanel className="grid gap-6 p-6">
@@ -73,9 +88,15 @@ function Start({ t, host, pending, alreadySent, onStart }: { t: T; host: string 
         </ul>
         {alreadySent ? <Alert variant="warning"><AlertTriangleIcon /><AlertTitle>{t("start.again")}</AlertTitle></Alert> : null}
         {host ? (
-          <Button size="lg" className="w-full transition-transform active:scale-[0.98] motion-reduce:active:scale-100 sm:w-fit" disabled={pending} onClick={onStart}>
-            {pending ? <Spinner /> : <EyeIcon />} {pending ? t("start.reading", { host }) : t("start.button", { host })}
-          </Button>
+          <div className="grid gap-3">
+            <p className="text-sm text-muted-foreground text-pretty">{canLive ? t("start.live.hint") : t("start.live.needsModel")}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {canLive ? <Button size="lg" className={press} disabled={pending || starting} onClick={onLive}>{starting ? <Spinner /> : <BotIcon />} {starting ? t("start.live.starting", { host }) : t("start.live.button", { host })}</Button> : null}
+              <Button size="lg" variant={canLive ? "ghost" : "default"} className={press} disabled={pending || starting} onClick={onStart}>
+                {pending ? <Spinner /> : <EyeIcon />} {pending ? t("start.reading", { host }) : canLive ? t("start.live.or") : t("start.button", { host })}
+              </Button>
+            </div>
+          </div>
         ) : <Alert><AlertTriangleIcon /><AlertTitle>{t("start.noLink")}</AlertTitle><AlertDescription>{t("start.noLinkBody")}</AlertDescription></Alert>}
       </FramePanel>
     </Frame>

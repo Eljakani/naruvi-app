@@ -54,7 +54,27 @@ A form is written by a stranger, so the design does not depend on a model resist
 
 What remains: an approved application does reach the site it was approved for, and a well-written question can still ask for something the person would rather not share. The review step is the control for that.
 
-Regression commands: `npm run test:browser`, `npm run test:apply-browser` (hostile pages against real Chromium), `npm run test:apply` and `npm run test:links` (each needs an empty disposable database).
+## Live applications (agent mode)
+
+In a live application the model reads the whole page and chooses what to do, so it has to be assumed that the page can steer it. What protects the person is fixed code around it (`src/lib/browse.ts`, `src/server/apply/live.ts`):
+
+- The model can only name actions on numbered, visible elements: type, choose a listed option, tick, click, attach this application's CV or letter, press a few keys, scroll, wait, ask the person, or stop. It has no way to open an address, run script or read files.
+- Every action is checked before it runs. Text goes only into text fields. Password fields are never shown to it; card, one-time-code, bank, identity-document and password-like fields are refused, and so are questions about gender, health, ethnicity, religion and the like. Before acting, the element is found again and must still be exactly one visible element of the same kind, so a page can't move a number onto a hidden field.
+- As soon as Naruvi fills anything in, the browser is kept on the site it is on: the same registrable domain (on shared hosting such as `github.io` or `vercel.app`, the exact host), CAPTCHA providers, and sites the person allows one by one. Leaving is cancelled. WebSockets, service workers, downloads and permissions are off; popups open in the same tab and stay under the same rule.
+- Once something is filled in, a click that would send it waits for the person, who sees every value on the page. A yes counts only for the page it was given on. Sign-ins and CAPTCHAs go to the person in the live preview. Sessions are limited to one at a time, 30 minutes and 40 model turns (the person can add more), and a model that only waits is paused.
+
+What remains, plainly:
+
+- **Typed values reach the site you are applying to at once.** Its scripts can read a field as it is filled and send it to its own servers, before any approval. Approval holds back the send button, not the site. Use live applications only on sites you would give these details to anyway.
+- Before Naruvi fills anything in, the page loads like any website and isn't kept on one site. That includes what you type yourself after taking over, so that signing in through another site works.
+- A steered model can still put your details in the wrong field on that site, or answer a question badly. Every filled value is listed before each send, and you can take over at any moment.
+- Clicking something that isn't a send button can still make the page send what's typed (by script), but only to that same site.
+- The model receives your profile's contact details, saved answers, verified non-confidential facts and letter text, and the page's text, through the AI provider you configured.
+- The last view of the page is kept with the session.
+
+`NARUVI_LIVE_DEMO=1` replaces the employer and the model with a local practice page and a script, and only works under `next dev`.
+
+Regression commands: `npm run test:browser`, `npm run test:apply-browser` (hostile pages against real Chromium), `npm run test:live` (the live agent against real Chromium with a model taken over by the page), `npm run test:apply` and `npm run test:links` (each needs an empty disposable database).
 
 ## Expensive browser workflows and image decoding
 

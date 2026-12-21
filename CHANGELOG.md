@@ -3,6 +3,17 @@
 Each release is a signed Git tag `vX.Y.Z` with a GitHub release of the same name.
 Update an installation from a terminal with `naruvi update`.
 
+## 0.8.0 — 2026-12-21
+
+### Added
+- **Live applications**: Naruvi works the employer's site in a guarded browser while you watch a live preview. It finds the form, fills in what it knows, asks you what only you can answer, and stops for your yes before every page is sent. CAPTCHAs and sign-ins are yours to do right in the preview, and you can take over or stop at any time: clicking, dragging, scrolling and typing all reach the page. A pointer shows where Naruvi is working. Once anything is filled in, the browser stays on that site unless you allow another. Needs an AI model; reading the form only is still there without one. Read [what it protects and what it doesn't](SECURITY.md#live-applications-agent-mode).
+
+### Fixed
+- Notifications no longer cover the assistant's input while it is open.
+- `naruvi update` stopped right after its backup, without a message, on installations that run the published image. Nothing was changed, but the update never happened. The old command can't fix itself, so run this once in the installation directory (default `~/.local/share/naruvi`), then `naruvi update`:
+
+  `sed -i.bak 's/grep -v @ | sort -u/{ grep -v @ || true; } | sort -u/' naruvi`
+
 ## 0.7.0 — 2026-12-21
 
 ### Security

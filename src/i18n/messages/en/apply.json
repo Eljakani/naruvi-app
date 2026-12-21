@@ -36,7 +36,14 @@
       "button": "Read the form on {host}",
       "reading": "Reading {host}…",
       "noLink": "This job has no link",
-      "noLinkBody": "Add the posting’s link to the job to apply through the company’s site."
+      "noLinkBody": "Add the posting’s link to the job to apply through the company’s site.",
+      "live": {
+        "button": "Apply with Naruvi on {host}",
+        "starting": "Opening {host}…",
+        "or": "Or read the form only",
+        "hint": "Naruvi works the company’s page while you watch. It stops for every page you send, and for anything only you can do.",
+        "needsModel": "Connect an AI model in Integrations to let Naruvi work the page."
+      }
     },
     "review": {
       "intro": "{host} asks {count, plural, one {# question} other {# questions}}. The wording is theirs.",
@@ -136,7 +143,7 @@
       "alt": "The company’s page after filling in the form"
     },
     "errors": {
-      "busy": "Another form is open. Try again in a minute.",
+      "busy": "Another form or live application is open. Try again in a minute.",
       "no_link": "This job has no secure (https) link to apply through.",
       "changed": "The answers changed since you approved them. Check them again.",
       "incomplete": "Some required answers are missing.",
@@ -146,6 +153,126 @@
       "private": "For your safety, Naruvi doesn’t store that kind of answer.",
       "invalid": "Check what you entered.",
       "unreachable": "The page couldn’t be read. Try again, or apply on their site."
+    },
+    "live": {
+      "title": "Live on {host}",
+      "preview": "The company’s page, live",
+      "previewYou": "You have the page. Click, type and scroll here.",
+      "loading": "Opening the page…",
+      "state": {
+        "starting": "Opening the page",
+        "working": "Naruvi is working",
+        "paused": "Paused",
+        "you": "You have the page",
+        "approval": "Waiting for your yes",
+        "question": "Naruvi has a question",
+        "sent": "Application sent",
+        "unclear": "Check whether it went through",
+        "stopped": "Stopped",
+        "failed": "Couldn’t finish"
+      },
+      "problem": {
+        "captcha": "The site wants to check that a person is applying. Solve it in the preview, then hand the page back.",
+        "login": "The site asks you to sign in. Do it in the preview, then hand the page back. Naruvi never types passwords.",
+        "host": "The page wanted another site that you didn’t allow.",
+        "model": "The AI model didn’t give a usable answer. Try again, or take over.",
+        "long": "This is taking many steps. Continue if it’s still making progress.",
+        "timeout": "Nobody answered for a while, so Naruvi stopped.",
+        "interrupted": "Naruvi restarted while this was running.",
+        "unreachable": "The page couldn’t be opened or stopped responding.",
+        "busy": "Another live application is running.",
+        "declined": "You didn’t approve sending.",
+        "none_sent": "Nothing was sent.",
+        "stuck": "Naruvi isn’t getting anywhere on this page. Take over, or continue to let it try again."
+      },
+      "pause": "Pause",
+      "resume": "Continue",
+      "takeOver": "Take over",
+      "handBack": "Hand back to Naruvi",
+      "stop": "Stop",
+      "stopConfirm": "Stop and close the page?",
+      "stopBody": "Anything not yet sent stays on your side. Pages you already approved may have been sent.",
+      "stopKeep": "Keep going",
+      "approval": {
+        "title": "Send this page?",
+        "body": "Naruvi is about to click “{label}” on {host}. These are the answers on the page:",
+        "none": "No answers were filled in on this page.",
+        "send": "Send this page",
+        "decline": "Not yet",
+        "note": "The page can already see what is typed into it. Only sending is held back for your yes."
+      },
+      "question": {
+        "placeholder": "Your answer",
+        "send": "Answer",
+        "skip": "Skip",
+        "note": "Your answer is used only for this application."
+      },
+      "file": {
+        "title": "The page wants a file",
+        "body": "Naruvi only attaches this application’s own documents.",
+        "cv": "Attach your CV",
+        "letter": "Attach your letter",
+        "cancel": "Cancel"
+      },
+      "refused": {
+        "title": "Kept on the company’s site",
+        "body": "Once something is filled in, the page can only reach the site it started on. It also asked for:",
+        "allow": "Allow",
+        "note": "Allow a site only if you recognise it, such as the company’s hiring tool.",
+        "allowHost": "Allow {host}"
+      },
+      "log": "What happened",
+      "logEmpty": "Nothing yet.",
+      "by": {
+        "naruvi": "Naruvi",
+        "you": "You",
+        "page": "The page",
+        "system": "Naruvi"
+      },
+      "kind": {
+        "opened": "Opened {text}",
+        "note": "{text}",
+        "type": "Typed · {text}",
+        "choose": "Chose · {text}",
+        "check": "Ticked · {text}",
+        "click": "Clicked {text}",
+        "upload": "Attached · {text}",
+        "press": "Pressed {text}",
+        "scroll": "Scrolled {text}",
+        "wait": "Waited",
+        "question": "Asked: {text}",
+        "answer": "Answered: {text}",
+        "finished": "Done: {text}",
+        "approved": "Approved sending “{text}”",
+        "declined": "Held back “{text}”",
+        "confirmed": "The page confirmed the application",
+        "allowed": "Allowed {text}",
+        "login": "The page asks to sign in",
+        "captcha": "The page shows a captcha",
+        "left_secret": "Left alone (private): {text}",
+        "left_personal": "Left alone (personal): {text}"
+      },
+      "approvals": "{count, plural, =0 {No page sent} one {# page sent} other {# pages sent}}",
+      "outcome": {
+        "didSend": "I sent it",
+        "didNotSend": "It wasn’t sent",
+        "again": "Start again",
+        "classic": "Read the form instead",
+        "last": "Last view of the page"
+      },
+      "keyboard": "Your keys go to the page while it has focus. Press Escape twice to leave.",
+      "side": "Live application",
+      "locked": "Kept on this site",
+      "noPicture": "No picture of the page was kept.",
+      "times": "×{count}",
+      "typeHere": "Type into the page",
+      "typeSend": "Type",
+      "touch": {
+        "up": "Scroll up",
+        "down": "Scroll down",
+        "erase": "Delete the last character",
+        "enter": "Enter"
+      }
     }
   },
   "answers": {

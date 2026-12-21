@@ -36,7 +36,14 @@
       "button": "Lire le formulaire sur {host}",
       "reading": "Lecture de {host}…",
       "noLink": "Cette offre n’a pas de lien",
-      "noLinkBody": "Ajoutez le lien de l’annonce pour postuler sur le site de l’entreprise."
+      "noLinkBody": "Ajoutez le lien de l’annonce pour postuler sur le site de l’entreprise.",
+      "live": {
+        "button": "Postuler avec Naruvi sur {host}",
+        "starting": "Ouverture de {host}…",
+        "or": "Ou seulement lire le formulaire",
+        "hint": "Naruvi remplit la page de l’entreprise sous vos yeux. Il s’arrête avant chaque envoi, et pour tout ce que vous seul pouvez faire.",
+        "needsModel": "Connectez un modèle d’IA dans Intégrations pour que Naruvi remplisse la page."
+      }
     },
     "review": {
       "intro": "{host} pose {count, plural, one {# question} other {# questions}}. Les formulations sont les leurs.",
@@ -136,7 +143,7 @@
       "alt": "La page de l’entreprise une fois le formulaire rempli"
     },
     "errors": {
-      "busy": "Un autre formulaire est ouvert. Réessayez dans une minute.",
+      "busy": "Un autre formulaire ou une candidature en direct est ouvert. Réessayez dans une minute.",
       "no_link": "Cette offre n’a pas de lien sécurisé (https) pour postuler.",
       "changed": "Les réponses ont changé depuis votre accord. Vérifiez-les de nouveau.",
       "incomplete": "Il manque des réponses obligatoires.",
@@ -146,6 +153,126 @@
       "private": "Pour votre sécurité, Naruvi n’enregistre pas ce type de réponse.",
       "invalid": "Vérifiez votre saisie.",
       "unreachable": "La page n’a pas pu être lue. Réessayez ou postulez sur leur site."
+    },
+    "live": {
+      "title": "En direct sur {host}",
+      "preview": "La page de l’entreprise, en direct",
+      "previewYou": "La page est à vous. Cliquez, tapez et faites défiler ici.",
+      "loading": "Ouverture de la page…",
+      "state": {
+        "starting": "Ouverture de la page",
+        "working": "Naruvi travaille",
+        "paused": "En pause",
+        "you": "La page est à vous",
+        "approval": "En attente de votre accord",
+        "question": "Naruvi a une question",
+        "sent": "Candidature envoyée",
+        "unclear": "Vérifiez si elle est partie",
+        "stopped": "Arrêté",
+        "failed": "Impossible de terminer"
+      },
+      "problem": {
+        "captcha": "Le site veut vérifier qu’une personne postule. Résolvez-le dans l’aperçu, puis rendez la main.",
+        "login": "Le site demande de vous connecter. Faites-le dans l’aperçu, puis rendez la main. Naruvi ne tape jamais de mot de passe.",
+        "host": "La page voulait un autre site que vous n’avez pas autorisé.",
+        "model": "Le modèle d’IA n’a pas donné de réponse exploitable. Réessayez ou prenez la main.",
+        "long": "Cela prend beaucoup d’étapes. Continuez si ça avance encore.",
+        "timeout": "Personne n’a répondu depuis un moment, Naruvi s’est donc arrêté.",
+        "interrupted": "Naruvi a redémarré pendant que cela tournait.",
+        "unreachable": "La page n’a pas pu s’ouvrir ou ne répond plus.",
+        "busy": "Une autre candidature en direct est en cours.",
+        "declined": "Vous n’avez pas approuvé l’envoi.",
+        "none_sent": "Rien n’a été envoyé.",
+        "stuck": "Naruvi n’avance plus sur cette page. Prenez la main, ou continuez pour qu’il réessaie."
+      },
+      "pause": "Pause",
+      "resume": "Continuer",
+      "takeOver": "Prendre la main",
+      "handBack": "Rendre la main à Naruvi",
+      "stop": "Arrêter",
+      "stopConfirm": "Arrêter et fermer la page ?",
+      "stopBody": "Ce qui n’est pas encore envoyé reste chez vous. Les pages déjà approuvées ont peut-être été envoyées.",
+      "stopKeep": "Continuer",
+      "approval": {
+        "title": "Envoyer cette page ?",
+        "body": "Naruvi va cliquer sur « {label} » sur {host}. Voici les réponses de la page :",
+        "none": "Aucune réponse n’a été remplie sur cette page.",
+        "send": "Envoyer cette page",
+        "decline": "Pas encore",
+        "note": "La page voit déjà ce qui y est tapé. Seul l’envoi attend votre accord."
+      },
+      "question": {
+        "placeholder": "Votre réponse",
+        "send": "Répondre",
+        "skip": "Passer",
+        "note": "Votre réponse ne sert qu’à cette candidature."
+      },
+      "file": {
+        "title": "La page demande un fichier",
+        "body": "Naruvi ne joint que les documents de cette candidature.",
+        "cv": "Joindre votre CV",
+        "letter": "Joindre votre lettre",
+        "cancel": "Annuler"
+      },
+      "refused": {
+        "title": "Gardé sur le site de l’entreprise",
+        "body": "Dès que quelque chose est rempli, la page ne peut joindre que le site de départ. Elle a aussi demandé :",
+        "allow": "Autoriser",
+        "allowHost": "Autoriser {host}",
+        "note": "N’autorisez un site que si vous le reconnaissez, comme l’outil de recrutement de l’entreprise."
+      },
+      "log": "Ce qui s’est passé",
+      "logEmpty": "Rien pour l’instant.",
+      "by": {
+        "naruvi": "Naruvi",
+        "you": "Vous",
+        "page": "La page",
+        "system": "Naruvi"
+      },
+      "kind": {
+        "opened": "Ouvert {text}",
+        "note": "{text}",
+        "type": "Tapé · {text}",
+        "choose": "Choisi · {text}",
+        "check": "Coché · {text}",
+        "click": "Cliqué sur {text}",
+        "upload": "Joint · {text}",
+        "press": "Touche {text}",
+        "scroll": "Défilé {text}",
+        "wait": "Attendu",
+        "question": "Question : {text}",
+        "answer": "Réponse : {text}",
+        "finished": "Terminé : {text}",
+        "approved": "Envoi approuvé « {text} »",
+        "declined": "Envoi retenu « {text} »",
+        "confirmed": "La page a confirmé la candidature",
+        "allowed": "Autorisé {text}",
+        "login": "La page demande une connexion",
+        "captcha": "La page affiche un captcha",
+        "left_secret": "Laissé vide (privé) : {text}",
+        "left_personal": "Laissé vide (personnel) : {text}"
+      },
+      "approvals": "{count, plural, =0 {Aucune page envoyée} one {# page envoyée} other {# pages envoyées}}",
+      "outcome": {
+        "didSend": "Je l’ai envoyée",
+        "didNotSend": "Elle n’est pas partie",
+        "again": "Recommencer",
+        "classic": "Lire le formulaire à la place",
+        "last": "Dernière vue de la page"
+      },
+      "keyboard": "Vos touches vont à la page tant qu’elle a le focus. Appuyez deux fois sur Échap pour en sortir.",
+      "side": "Candidature en direct",
+      "locked": "Gardé sur ce site",
+      "noPicture": "Aucune image de la page n’a été gardée.",
+      "times": "×{count}",
+      "typeHere": "Taper dans la page",
+      "typeSend": "Taper",
+      "touch": {
+        "up": "Défiler vers le haut",
+        "down": "Défiler vers le bas",
+        "erase": "Effacer le dernier caractère",
+        "enter": "Entrée"
+      }
     }
   },
   "answers": {

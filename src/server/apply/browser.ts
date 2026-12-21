@@ -174,7 +174,7 @@ export async function sendForm(plan: SendPlan, deps: Dependencies = {}): Promise
   })
 }
 
-const CONFIRMED = /thank(?:s| you) for (?:applying|your application|your interest|submitting)|application (?:has been |was |is )?(?:successfully )?(?:received|submitted|sent)|we(?:'|’)?(?: ha)?ve received your application|successfully (?:submitted|applied)|candidature (?:a (?:bien )?été |est |bien )?(?:envoyée|reçue|transmise|enregistrée)|merci (?:pour|de) (?:votre|ta) candidature|bewerbung (?:ist |wurde )?(?:erfolgreich )?(?:eingegangen|gesendet|übermittelt)|hemos recibido tu (?:solicitud|candidatura)|تم (?:إرسال|استلام) طلبك/i
+export const CONFIRMED = /thank(?:s| you) for (?:applying|your application|your interest|submitting)|application (?:has been |was |is )?(?:successfully )?(?:received|submitted|sent)|we(?:'|’)?(?: ha)?ve received your application|successfully (?:submitted|applied)|candidature (?:a (?:bien )?été |est |bien )?(?:envoyée|reçue|transmise|enregistrée)|merci (?:pour|de) (?:votre|ta) candidature|bewerbung (?:ist |wurde )?(?:erfolgreich )?(?:eingegangen|gesendet|übermittelt)|hemos recibido tu (?:solicitud|candidatura)|تم (?:إرسال|استلام) طلبك/i
 
 /** Only said to be sent when something left and the page confirms it. Anything in between is for the person to check. */
 async function outcomeOf({ page, evaluate, writes, guard }: Session, before: number, stop: (problem: ApplyProblem, outcome?: SendResult["outcome"]) => Promise<SendResult>): Promise<SendResult> {

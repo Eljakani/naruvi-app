@@ -2,11 +2,13 @@
 
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { getTranslations } from "next-intl/server"
+import { getLocale, getTranslations } from "next-intl/server"
 import type { Blocker } from "@/lib/apply"
 import { offerInput, type Offer } from "@/lib/offer"
 import { deleteAnswer, saveAnswer } from "@/server/apply/answers"
 import { ApplyBusyError } from "@/server/apply/browser"
+import { LiveBusyError } from "@/server/apply/live"
+import { settleLive, startLive } from "@/server/apply/live-service"
 import { ApplyError, draftFormAnswer, prepareForm, saveFormAnswers, sendApprovedForm, settleForm } from "@/server/apply/service"
 import { reopenPosting } from "@/server/jobs/postings"
 import { decideSuggestion } from "@/server/profile/suggestions"
@@ -20,7 +22,7 @@ const uuid = z.string().uuid()
 /** Known refusals get their own sentence; anything else stays general, so page text and internals never reach the screen as our words. */
 async function failed(error: unknown): Promise<{ ok: false; message: string }> {
   const t = await getTranslations("apply.errors")
-  if (error instanceof ApplyBusyError) return { ok: false, message: t("busy") }
+  if (error instanceof ApplyBusyError || error instanceof LiveBusyError) return { ok: false, message: t("busy") }
   if (error instanceof ApplyError) return { ok: false, message: error.detail || t(error.code) }
   if (error instanceof SettingsError) return { ok: false, message: error.message }
   if (error instanceof Error && error.message === "PRIVATE") return { ok: false, message: t("private") }
@@ -31,6 +33,17 @@ const refresh = (applicationId: string) => { revalidatePath(`/applications/${app
 
 export async function prepareFormAction(applicationId: string): Promise<Result> {
   try { await prepareForm(uuid.parse(applicationId)) } catch (error) { return failed(error) }
+  refresh(applicationId)
+  return { ok: true, value: null }
+}
+
+/** Opens the employer's page with Naruvi working it live; returns the session to watch. */
+export async function startLiveAction(applicationId: string): Promise<Result<string>> {
+  try { return { ok: true, value: await startLive(uuid.parse(applicationId), await getLocale()) } } catch (error) { return failed(error) }
+}
+
+export async function settleLiveAction(applicationId: string, liveId: string, sent: boolean): Promise<Result> {
+  try { await settleLive(uuid.parse(liveId), sent === true) } catch (error) { return failed(error) }
   refresh(applicationId)
   return { ok: true, value: null }
 }

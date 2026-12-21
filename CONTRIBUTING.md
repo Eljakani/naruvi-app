@@ -16,7 +16,7 @@ Expand **Local development** in the [quick start](README.md#quick-start), using 
 4. Run `npm run typecheck`, `npm run lint`, and `npm test`.
 5. Include screenshots for UI changes and explain how you verified them.
 
-Run `npm run build` for production or framework changes. Browser-import changes should also run `npm run test:browser`; model-settings changes should run `npm run test:settings` with the development database available. The settings check uses a disposable schema and fixture endpoint.
+Run `npm run build` for production or framework changes. Browser-import changes should also run `npm run test:browser`, and changes to applying `npm run test:apply-browser` and `npm run test:live`. To try the live application screen without an AI key or a real employer, start the app with `NARUVI_LIVE_DEMO=1 npm run dev`; model-settings changes should run `npm run test:settings` with the development database available. The settings check uses a disposable schema and fixture endpoint.
 
 ## What matters here
 
