@@ -188,6 +188,8 @@ export const SNAPSHOT = String.raw`(() => {
       submits: Boolean(form && (element.tagName === "BUTTON" && (element.getAttribute("type") || "submit").toLowerCase() === "submit" || element.tagName === "INPUT" && /^(submit|image)$/.test(type))),
       secret: /^cc-|^one-time-code$/.test((element.getAttribute("autocomplete") || "").toLowerCase()),
     };
+    if (/one-time-code/i.test(element.getAttribute("autocomplete") || "")) item.otp = true;
+    if (role === "textbox" && element.tagName === "INPUT" && (element.maxLength === 1 || element.getBoundingClientRect().width <= 64)) item.single = true;
     if (role === "checkbox" || role === "radio") item.checked = Boolean(element.checked || element.getAttribute("aria-checked") === "true");
     if (role === "checkbox" || role === "radio") { const group = groupOf(element); if (group && group !== item.label) item.group = group.slice(0, 200); }
     if (role === "option") { const list = element.closest(LISTS), group = list && (byIds(list.getAttribute("aria-labelledby")) || clean(list.getAttribute("aria-label"))); if (group) item.group = group.slice(0, 200); }

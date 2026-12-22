@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { browseReply, dateFor, describe, fitText, isTracker, judge, oneQuestion, pickOption, plainNumber, sameCompany, sendsData, type Context, type PageElement, type PageView } from "./browse"
+import { browseReply, codeBoxes, codeRejected, dateFor, describe, fitText, isTracker, joinBoxes, judge, oneQuestion, pickOption, plainNumber, sameCompany, sendsData, worthKeeping, type Context, type PageElement, type PageView } from "./browse"
 
 const item = (id: number, role: PageElement["role"], label: string, more: Partial<PageElement> = {}): PageElement => ({ id, role, label, value: "", required: false, disabled: false, submits: false, secret: false, ...more })
 const view: PageView = {
@@ -114,4 +114,37 @@ test("a personal question stays personal whatever is clicked", () => {
   const asked = { ...view, elements: [item(1, "radio", "Woman", { group: "Gender" }), item(2, "option", "Yes", { group: "Do you have a disability?" }), item(3, "combobox", "Nationality"), item(4, "option", "1 month")] }
   for (const id of [1, 2, 3]) assert.deepEqual(judge({ do: "click", element: id }, asked, fresh), { verdict: "refuse", reason: "personal" })
   assert.deepEqual(judge({ do: "click", element: 4 }, asked, fresh), { verdict: "run" })
+})
+
+test("a one-time code is found, and never the model's", () => {
+  const page = (elements: PageElement[], text = ""): PageView => ({ ...view, elements, text })
+  const row = (count: number, label = "(no label)") => Array.from({ length: count }, (_, index) => item(index + 1, "textbox", label, { single: true }))
+  const legend = "A verification code was sent to robin@example.com. Enter the 8-character code to confirm you're a human."
+  // A form that labels its first box one way and the rest another.
+  const mixed = [item(1, "textbox", "Security code", { single: true }), ...row(8, legend).slice(1), item(9, "button", "Submit application", { submits: true })]
+  assert.equal(codeBoxes(page(mixed)).length, 8)
+  assert.equal(codeBoxes(page(row(6), "Enter the 6-digit code we sent you")).length, 6)
+  assert.equal(codeBoxes(page(row(6), "Your date of birth")).length, 0)
+  for (const label of ["Verification code", "Code de vérification", "Code de sécurité", "OTP", "Código de verificación", "رمز التحقق"]) assert.equal(codeBoxes(page([item(1, "textbox", label)])).length, 1, label)
+  for (const label of ["Postal code", "Code postal", "Promo code", "Country code", "Referral code"]) assert.equal(codeBoxes(page([item(1, "textbox", label)])).length, 0, label)
+  assert.equal(codeBoxes(page([item(1, "textbox", "Enter it here", { otp: true, secret: true })])).length, 1)
+  assert.equal(codeBoxes(page([item(1, "textbox", "Card number"), item(2, "textbox", "Security code")])).length, 0, "a card's own code")
+  assert.equal(judge({ do: "type", element: 2, text: "123" }, page([item(1, "textbox", "Card number"), item(2, "textbox", "Security code")]), fresh).verdict, "refuse")
+
+  const boxes = codeBoxes(page(mixed))
+  for (const box of boxes) { box.code = true; box.value = "7" }
+  assert.deepEqual(judge({ do: "type", element: 1, text: "4" }, page(mixed), fresh), { verdict: "refuse", reason: "code" })
+  assert.deepEqual(judge({ do: "ask", question: "What is the verification code?" }, page(mixed), fresh), { verdict: "refuse", reason: "code" })
+  assert.equal(judge({ do: "ask", question: "What salary do you want?" }, page(mixed), fresh).verdict, "ask")
+  assert.ok(!describe(page(mixed)).includes('value='), "its value isn't shown to the model")
+  assert.equal(worthKeeping(boxes[0], "4"), false)
+  assert.equal(worthKeeping(item(1, "textbox", "Security code"), "4821"), false)
+  assert.equal(codeRejected(page(mixed, "Incorrect security code."), boxes), true)
+  assert.equal(codeRejected(page(mixed, "We sent a code. Invalid phone number."), boxes), false)
+})
+
+test("boxes for one character each are shown as one answer", () => {
+  const letters = [..."48219C7K"].map((value) => ({ label: "Security code", value }))
+  assert.deepEqual(joinBoxes([{ label: "Name", value: "Robin" }, ...letters, { label: "Terms", value: "✓" }]), [{ label: "Name", value: "Robin" }, { label: "Security code", value: "48219C7K" }, { label: "Terms", value: "✓" }])
+  assert.equal(joinBoxes([{ label: "Children", value: "2" }, { label: "Years", value: "3" }]).length, 2)
 })

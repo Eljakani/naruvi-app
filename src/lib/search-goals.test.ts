@@ -72,3 +72,16 @@ test("letter availability comes from the best goal", () => {
   assert.deepEqual(availabilityFor([goal], job({})), { availableFrom: "2027-02", months: "5-6" })
   assert.equal(availabilityFor([searchGoal.parse({ id: "x", name: "CDI" })], job({})), null)
 })
+
+test("between goals a job suits equally, its title decides", () => {
+  const goal = (id: string, roles: string[], more = {}) => searchGoal.parse({ id, name: id, roles, contracts: ["permanent"], places: ["Paris"], ...more })
+  const goals = [goal("fullstack", ["Full-Stack Engineer", "Full-Stack Developer", "Software Engineer"]), goal("ai", ["AI Engineer", "LLM Engineer", "Applied AI Engineer"]), goal("security", ["Cybersecurity Engineer", "Security Engineer"])]
+  const pick = (title: string, insights = {}) => goalFit(goals, { ...job({ location: "Paris", insights }), title })?.goal.id
+  for (const [title, id] of [
+    ["Consultant ingénieur IA", "ai"], ["Développeur IA F/H - Contenus & LLMOps", "ai"], ["Software Engineer, AI Systems", "ai"], ["Ingénieur en intelligence artificielle", "ai"],
+    ["Développeur Fullstack JS", "fullstack"], ["Ingénieur Full Stack IA", "fullstack"], ["Software Engineer Backend - H/F", "fullstack"],
+    ["Ingénieur cybersécurité", "security"], ["Consultant Sécurité Cloud", "security"], ["Accountant", "fullstack"],
+  ]) assert.equal(pick(title), id, title)
+  assert.equal(goalFit([goals[0], goal("ai", ["AI Engineer"], { contracts: ["internship"] })], { ...job({ location: "Paris", insights: { contract: "permanent" } }), title: "AI Engineer" })?.goal.id, "fullstack", "never a goal that rules it out over one that doesn't")
+  assert.equal(goalFit([goals[0], goal("AI Engineer (Paris)", [])], { ...job({ location: "Paris" }), title: "Ingénieur IA" })?.goal.id, "AI Engineer (Paris)", "a goal without roles goes by its name")
+})

@@ -32,6 +32,8 @@ export type SearchGoal = z.infer<typeof searchGoal>
 export const searchGoals = z.array(searchGoal).max(8)
 
 export type GoalJob = {
+  /** Decides between goals the job suits equally well. */
+  title?: string
   location: string
   remote: string
   insights?: { contract?: string; workMode?: string; programme?: Programme; visaSponsorship?: boolean | null } | null
@@ -141,11 +143,40 @@ export function checkGoal(goal: SearchGoal, job: GoalJob, today = new Date()): G
   return checks
 }
 
+/** The same role in the languages postings come in, as one word each. */
+const SAME_ROLE: [RegExp, string][] = [
+  [/\b(?:intelligence artificielle|artificial intelligence|inteligencia artificial|kunstliche intelligenz|ia|ki|llms?|llmops|genai|gen ai|generative ai)\b/g, "ai"],
+  [/\b(?:machine learning|apprentissage automatique|ml|mlops)\b/g, "ml"],
+  [/\bfull ?stack\b/g, "fullstack"], [/\bfront ?end\b/g, "frontend"], [/\bback ?end\b/g, "backend"], [/\bdev ?sec ?ops\b/g, "devsecops"], [/\bdev ?ops\b/g, "devops"],
+  [/\b(?:cyber ?securite|cyber ?security|ciberseguridad|cyber|securite|seguridad|sicherheit|appsec|infosec)\b/g, "security"],
+  [/\b(?:ingenieure?s?|ingeniero|ingeniera|ingenieurin)\b/g, "engineer"], [/\b(?:developpeurs?|developpeuse|desarrolladora?|entwickler|entwicklerin|dev)\b/g, "developer"],
+  [/\b(?:logiciels?)\b/g, "software"], [/\b(?:donnees|datos|daten)\b/g, "data"], [/\b(?:produits?|producto|produkt)\b/g, "product"],
+]
+/** Words many different roles share: they only count when nothing more telling does. */
+const VAGUE_ROLE: Record<string, number> = { software: 0.5, web: 0.5, application: 0.3, applications: 0.3, applied: 0.3, engineer: 0.1, developer: 0.1, consultant: 0.1, analyst: 0.1, architect: 0.1, manager: 0.1, specialist: 0.1, expert: 0.1 }
+const EMPTY_ROLE = new Set(["junior", "senior", "lead", "staff", "intern", "stage", "stagiaire", "and", "or", "of", "the", "for", "in", "et", "ou", "de", "des", "du", "la", "le", "les", "en", "h", "f", "x", "m", "w", "d"])
+const roleWords = (text: string) => SAME_ROLE.reduce((all, [pattern, word]) => all.replace(pattern, word), plain(text).replace(/[^\p{L}\p{N}+#]+/gu, " ")).split(" ").filter((word) => word && !EMPTY_ROLE.has(word))
+
+/** How much a job title is about a goal's roles: its telling words, less for the ones missing, and a little more the earlier they come. */
+function roleScore(goal: SearchGoal, title: string) {
+  const words = roleWords(title)
+  const roles = goal.roles.length ? goal.roles : [goal.name.replace(/\(.*?\)/g, " ")]
+  return Math.max(0, ...roles.map((role) => {
+    let score = 0
+    for (const word of new Set(roleWords(role))) {
+      const weight = VAGUE_ROLE[word] ?? 1, at = words.indexOf(word)
+      score += at >= 0 ? weight - Math.min(at, 20) * 0.001 : -weight / 2
+    }
+    return score
+  }))
+}
+
 const RANK: Record<CheckStatus, number> = { ok: 0, check: 1, blocked: 2 }
 const verdictOf = (checks: GoalCheck[]): CheckStatus => checks.reduce<CheckStatus>((worst, item) => (RANK[item.status] > RANK[worst] ? item.status : worst), "ok")
 
 /**
- * The job against the best-matching active goal. Without goals, the profile
+ * The job against the best-matching active goal: one that doesn't rule it out, then the one its title is about,
+ * then the one with the fewest open points. Without goals, the profile
  * location stands in as an implicit place goal. Null when there's nothing to check.
  */
 export function goalFit(goals: SearchGoal[], job: GoalJob, profileLocation = ""): GoalFit | null {
@@ -157,9 +188,9 @@ export function goalFit(goals: SearchGoal[], job: GoalJob, profileLocation = "")
   const results = candidates.map((goal) => {
     // The profile location is where they live, not a stated goal: flag a mismatch, don't rule the job out.
     const checks = checkGoal(goal, job).map((item) => (implicit && item.status === "blocked" ? { ...item, status: "check" as const } : item))
-    return { fit: { verdict: verdictOf(checks), goal: { id: goal.id, name: goal.name }, implicit, checks }, score: checks.reduce((sum, item) => sum + RANK[item.status] * 10, 0) - checks.filter((item) => item.status === "ok").length }
+    return { fit: { verdict: verdictOf(checks), goal: { id: goal.id, name: goal.name }, implicit, checks }, role: implicit ? 0 : roleScore(goal, job.title ?? ""), score: checks.reduce((sum, item) => sum + RANK[item.status] * 10, 0) - checks.filter((item) => item.status === "ok").length }
   }).filter((result) => result.fit.checks.length)
-  return results.sort((a, b) => a.score - b.score)[0]?.fit ?? null
+  return results.sort((a, b) => Number(a.fit.verdict === "blocked") - Number(b.fit.verdict === "blocked") || b.role - a.role || a.score - b.score)[0]?.fit ?? null
 }
 
 /** The candidate's own availability for this job, from the goal it fits best (or their first active goal). */

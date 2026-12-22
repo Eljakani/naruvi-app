@@ -184,7 +184,8 @@
         "declined": "You didn’t approve sending.",
         "none_sent": "Nothing was sent.",
         "stuck": "Naruvi isn’t getting anywhere on this page. Take over, or continue to let it try again.",
-        "unsent": "The form is ready but hasn’t been sent. Continue so Naruvi clicks send and asks for your yes, or take over and finish it yourself."
+        "unsent": "The form is ready but hasn’t been sent. Continue so Naruvi clicks send and asks for your yes, or take over and finish it yourself.",
+        "code": "The site sent you a one-time code."
       },
       "pause": "Pause",
       "resume": "Continue",
@@ -256,7 +257,9 @@
         "left_secret": "Left alone (private): {text}",
         "left_personal": "Left alone (personal): {text}",
         "failed": "Couldn’t fill in {text}",
-        "remembered": "Remembered · {text}"
+        "remembered": "Remembered · {text}",
+        "code": "Entered the one-time code",
+        "code_wanted": "The page asks for a one-time code"
       },
       "approvals": "{count, plural, =0 {No page sent} one {# page sent} other {# pages sent}}",
       "outcome": {
@@ -278,6 +281,20 @@
         "down": "Scroll down",
         "erase": "Delete the last character",
         "enter": "Enter"
+      },
+      "code": {
+        "title": "Enter the code you received",
+        "body": "{host} sent you a one-time code, usually by email or text message.",
+        "bodyLength": "{host} sent you a one-time code with {count} characters, usually by email or text message.",
+        "label": "One-time code",
+        "note": "Paste it whole. Naruvi only puts it in the page: the AI never sees it and it isn’t saved.",
+        "none": "I don’t have one yet",
+        "send": "Enter code",
+        "error": {
+          "wrong": "The page didn’t accept that code. Check it, or use the newest one you received.",
+          "length": "{count, plural, =0 {That code is too long for the page.} other {The page expects # characters.}}",
+          "failed": "The code didn’t go in. Try again, or type it in the preview and hand the page back."
+        }
       }
     }
   },

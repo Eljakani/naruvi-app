@@ -285,8 +285,10 @@ test("other drop-down styles work, and personal answers are left alone however t
   const s = await site({ "/job": LOOKS })
   let turn = 0
   const pages: string[] = []
-  const session = await open(s, ({ page }) => {
+  let refused = 0
+  const session = await open(s, ({ page, history }) => {
     pages.push(page); turn += 1
+    if (turn === 2) refused = history.filter((line) => line.includes("Personal questions")).length
     if (turn === 1) return reply([{ do: "click", element: id(page, "Woman") }, { do: "click", element: id(page, "Gender") }, { do: "choose", element: id(page, "Gender"), option: "Woman" }, { do: "type", element: id(page, "Start date"), text: "2027-01-04" }, { do: "choose", element: id(page, "Country"), option: "Spain" }])
     if (turn === 2) return reply([{ do: "click", element: id(page, "Pick a level") }])
     if (turn === 3) return reply([{ do: "click", element: id(page, "Senior") }])
@@ -294,7 +296,8 @@ test("other drop-down styles work, and personal answers are left alone however t
   })
   try {
     const state = await until(session, (snapshot) => snapshot.state === "question")
-    assert.equal(state.steps.filter((step) => step.kind === "left_personal").length, 3)
+    assert.equal(refused, 3, "every attempt is refused")
+    assert.deepEqual(state.steps.filter((step) => step.kind === "left_personal").map((step) => step.text), ["Woman", "Gender"], "and each field is said once")
     assert.match(pages[1], /combobox "Country".*value="Spain"/)
     assert.match(pages[1], /"Start date" value="04\/01\/2027" hint="DD\/MM\/YYYY"/)
     assert.match(pages[1], /combobox "Notice"/, "a label with nothing around it")
@@ -356,5 +359,76 @@ test("fields scrolled out of view inside a pop-up are still read, and still show
     assert.ok(has(second, "Field 0") && has(second, "Field 7"))
     assert.ok(!has(second, "Trap"), "placed off the page is still hidden")
     assert.deepEqual(values(state), { "Field 0": "first", "Field 13": "last" })
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+/** Like the real thing: the code form comes after sending, its first box is labelled differently, and the page moves the focus itself. */
+const CODE_PAGE = (advance: boolean) => `<!doctype html><title>Apply</title><form id=f onsubmit="event.preventDefault();step()"><label for=n>Full name</label><input id=n>
+<fieldset id=c hidden><legend>A verification code was sent to you. Enter the 8-character code to confirm you're a human.</legend><label for=c0>Security code</label>${Array.from({ length: 8 }, (_, index) => `<input id=c${index} maxlength=1 class=x style="width:40px">`).join("")}<p id=no hidden>Incorrect security code.</p></fieldset>
+<button type=submit>Submit application</button></form><script>
+const boxes=[...document.querySelectorAll(".x")];${advance ? `boxes.forEach((b,i)=>b.oninput=()=>{if(b.value&&boxes[i+1])boxes[i+1].focus()});` : ""}
+async function step(){if(c.hidden){c.hidden=false;return}const code=boxes.map(b=>b.value).join("");await fetch("/code",{method:"POST",body:code});if(code==="48219C7K")document.body.innerHTML="<h1>Thank you for applying</h1>";else no.hidden=false}</script>`
+
+for (const advance of [true, false]) test(`a one-time code goes from the person to the page, past the model (${advance ? "moving" : "still"} boxes)`, async () => {
+  const s = await site({ "/job": CODE_PAGE(advance), "POST /code": "ok" })
+  const seen: string[] = [], kept: string[] = []
+  const decide: Decide = ({ page, history, said }) => {
+    seen.push(JSON.stringify([page, history, said]))
+    if (!/"Full name".* value=/.test(page)) return reply([{ do: "type", element: id(page, "Full name"), text: "Robin Sample" }, { do: "click", element: id(page, "Submit application") }])
+    return reply([{ do: "click", element: id(page, "Submit application") }])
+  }
+  const session = await open(s, decide, { onAnswer: async (question) => { kept.push(question) } })
+  try {
+    session.decide(true, (await until(session, (state) => state.state === "approval")).approval!.id)
+    assert.deepEqual((await until(session, (state) => state.code !== null)).code, { length: 8, error: null })
+    await session.enterCode("1234")
+    assert.equal(session.snapshot().code?.error, "length")
+    await session.enterCode("1111 2222")
+    const wrong = await until(session, (state) => state.state === "approval")
+    assert.deepEqual(wrong.approval?.rows.at(-1)?.value, "11112222", "one row, not eight")
+    session.decide(true, wrong.approval!.id)
+    assert.equal((await until(session, (state) => state.code !== null)).code?.error, "wrong")
+    await session.enterCode("4821-9C7K")
+    session.decide(true, (await until(session, (state) => state.state === "approval")).approval!.id)
+    const end = await until(session, (state) => state.state === "sent")
+    assert.deepEqual(s.jobs.filter((hit) => hit.path === "/code").map((hit) => hit.body), ["11112222", "48219C7K"])
+    assert.ok(!/48219C7K|4821-9C7K|1111 ?2222/.test(seen.join() + JSON.stringify(end.steps)), "neither the model nor the log has the code")
+    assert.deepEqual(kept, [])
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("a code that isn't sent yet: the person says so, and Naruvi asks the page for one", async () => {
+  // A single box that checks itself once it is full.
+  const s = await site({ "/job": `<!doctype html><title>Check</title><button type=button onclick="fetch('/mail',{method:'POST'})">Email me a code</button><label for=o>Your code</label><input id=o autocomplete=one-time-code maxlength=6 oninput="if(this.value.length===6)location.href='/in?code='+this.value">`, "POST /mail": "ok", "/in": "<h1>Welcome</h1><p>Nothing to do.</p>" })
+  const session = await open(s, ({ page }) => (has(page, "Email me") ? reply([{ do: "click", element: id(page, "Email me") }]) : reply([{ do: "finished", summary: "" }])))
+  try {
+    assert.deepEqual((await until(session, (state) => state.code !== null)).code, { length: null, error: null })
+    session.resume()
+    await until(session, (state) => state.code !== null && s.jobs.some((hit) => hit.path === "/mail"))
+    await session.enterCode("123 456")
+    await until(session, (state) => state.state === "stopped")
+    assert.ok(s.jobs.some((hit) => hit.path === "/in?code=123456"))
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("asking again and again for what is refused pauses for the person", async () => {
+  const s = await site({ "/job": `<!doctype html><title>Pay</title><label for=i>IBAN</label><input id=i>` })
+  let asked = 0
+  const session = await open(s, ({ page }) => { asked += 1; return reply([{ do: "type", element: id(page, "IBAN"), text: `FR${asked}` }], `try ${asked}`) })
+  try {
+    const state = await until(session, (snapshot) => snapshot.state === "paused")
+    assert.equal(state.problem, "stuck")
+    assert.equal(asked, 3)
+    assert.equal(state.steps.filter((step) => step.kind === "left_secret").length, 1, "said once")
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("a form that opens in a new tab is waited for", async () => {
+  const s = await site({ "/job": `<h1>Engineer</h1><button onclick="window.open('/slow')">Apply</button>`, "/slow": (_, response) => { setTimeout(() => response.writeHead(200, { "content-type": "text/html" }).end("<h1>Form</h1><label for=n>Full name</label><input id=n>"), 1500) } })
+  const seen: string[] = []
+  const session = await open(s, ({ page }) => { seen.push(page); return has(page, "Full name") ? reply([{ do: "finished", summary: "" }]) : reply([{ do: "click", element: id(page, "Apply") }]) })
+  try {
+    await until(session, (state) => state.state === "stopped")
+    assert.equal(seen.length, 2, "clicked once, then saw the form")
   } finally { await session.end("stopped", null); s.close() }
 })

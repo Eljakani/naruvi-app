@@ -27,6 +27,12 @@ export const pageElement = z.object({
   host: z.string().max(300).optional(),
   /** Bank, card, identity numbers and the like: never filled by Naruvi. */
   secret: z.boolean().default(false),
+  /** Made for a one-time code, by the page's own word. */
+  otp: z.boolean().optional(),
+  /** Holds one character, or is no wider than one. */
+  single: z.boolean().optional(),
+  /** Part of a one-time code: the person's to give, and its value is never shown to the model. */
+  code: z.boolean().optional(),
   /** What the box takes, when it isn't plain text: number, date, month, time, email, tel, url. */
   kind: z.string().max(20).optional(),
   min: z.string().max(40).optional(),
@@ -79,7 +85,7 @@ export const browseReply = z.object({ note: z.string().max(600).default(""), act
 export const ACTIONS_PER_TURN = 12
 export type BrowseReply = z.infer<typeof browseReply>
 
-export type Refusal = "unknown_element" | "disabled" | "wrong_kind" | "secret" | "personal" | "not_an_option" | "no_file" | "enter_outside_list" | "does_not_fit"
+export type Refusal = "unknown_element" | "disabled" | "wrong_kind" | "secret" | "personal" | "not_an_option" | "no_file" | "enter_outside_list" | "does_not_fit" | "code"
 export type Verdict =
   | { verdict: "run" }
   /** Sends what is on the page: only after the person has seen it and said yes. */
@@ -196,7 +202,7 @@ export function dateFor(shown: string, text: string): string | null {
 /** Whether an answer is worth keeping for other applications: a short fact, not a text written for this job, and never a private or personal one. */
 export function worthKeeping(item: PageElement, value: string) {
   const answer = value.trim()
-  return item.role !== "textarea" && item.label !== "(no label)" && item.label.length <= 160 && answer.length > 0 && answer.length <= 200 && !item.secret && !aboutPrivate(item) && !aboutPersonal(item)
+  return item.role !== "textarea" && !item.code && !item.otp && !item.single && item.label !== "(no label)" && item.label.length <= 160 && answer.length > 0 && answer.length <= 200 && !item.secret && !aboutPrivate(item) && !aboutPersonal(item)
 }
 
 /** One thing at a time: a second question in the same breath is dropped, and asked on its own later. */
@@ -208,8 +214,46 @@ export function oneQuestion(text: string) {
 /** A button that would send what is filled in is on the page and can be clicked. */
 export const waitingToSend = (view: PageView) => view.elements.some((item) => !item.disabled && sendsData(item, { filled: true }))
 
+const CODE = /\b(?:(?:verification|security|confirmation|authentication|validation|one time|single use|\d+ (?:digit|character)) (?:pass)?code|one time pass(?:word|code)|otp|2fa|code (?:de |d )(?:verification|securite|confirmation|validation|authentification)|code a usage unique|codigo de (?:verificacion|seguridad|confirmacion)|(?:bestatigungs|sicherheits|verifizierungs)code)\b|(?:رمز|كود) (?:ال)?(?:تحقق|تاكيد|امان)/u
+const CARD = /\b(?:card number|credit card|debit card|numero de (?:la )?carte|carte bancaire|cvv|cvc)\b/
+const REJECTED = /\b(?:incorrect|invalid|wrong|expired|not valid|incorrecte?|invalide|errone|expire|incorrecto|no valido|falsch|ungultig)\b|غير صحيح|غير صالح|منتهي/u
+
+/**
+ * The boxes for a one-time code the site sent to the person: one box, or a row of boxes for one character each.
+ * Empty when there are none, or when it can't be told. A card's security code is not one.
+ */
+export function codeBoxes(view: PageView): PageElement[] {
+  if (view.elements.some((item) => item.secret && !item.otp || CARD.test(words(item.label)))) return []
+  const named = (item: PageElement) => Boolean(item.otp) || CODE.test(words(item.label))
+  const about = CODE.test(words(view.text))
+  let row: PageElement[] = []
+  for (const item of [...view.elements, null]) {
+    if (item?.role === "textbox" && item.single && !item.disabled) { row.push(item); continue }
+    if (row.length >= 4 && row.length <= 12 && (about || row.some(named))) return row
+    row = []
+  }
+  const boxes = view.elements.filter((item) => item.role === "textbox" && !item.disabled && (named(item) || about && /^(?:enter |your |the |votre )*code$/.test(words(item.label))))
+  return boxes.length === 1 ? boxes : []
+}
+
+/** The page says the code it was given is no good. */
+export const codeRejected = (view: PageView, boxes: PageElement[]) => boxes.some((item) => item.error) || (view.text.match(/[^.!?\n]{0,120}(?:code|رمز|كود)[^.!?\n]{0,120}/giu) ?? []).some((line) => REJECTED.test(words(line)))
+
+/** Boxes for one character each read as the one answer they are. */
+export function joinBoxes(rows: { label: string; value: string }[]) {
+  const joined: { label: string; value: string }[] = []
+  for (let at = 0; at < rows.length;) {
+    let end = at
+    while (end < rows.length && [...rows[end].value].length === 1 && rows[end].value !== "✓") end += 1
+    if (end - at >= 4) { joined.push({ label: rows[at].label, value: rows.slice(at, end).map((row) => row.value).join("") }); at = end }
+    else joined.push(rows[at++])
+  }
+  return joined
+}
+
 /** One requested action against the page as last seen. Anything unclear is refused; refusing is always safe. */
 export function judge(action: BrowseAction, view: PageView, context: Context): Verdict {
+  if (action.do === "ask" && view.elements.some((item) => item.code && (item.id === action.element || CODE.test(words(action.question))))) return { verdict: "refuse", reason: "code" }
   if (action.do === "ask") return { verdict: "ask", question: oneQuestion(action.question) }
   if (action.do === "finished") return { verdict: "finished", summary: action.summary }
   if (action.do === "scroll" || action.do === "wait") return { verdict: "run" }
@@ -217,6 +261,7 @@ export function judge(action: BrowseAction, view: PageView, context: Context): V
   const item = view.elements.find((candidate) => candidate.id === action.element)
   if (!item) return { verdict: "refuse", reason: "unknown_element" }
   if (item.disabled) return { verdict: "refuse", reason: "disabled" }
+  if (item.code) return { verdict: "refuse", reason: "code" }
   if (action.do === "click") {
     if (!CLICKABLE.includes(item.role)) return { verdict: "refuse", reason: "wrong_kind" }
     // Clicking an answer is answering: the same questions are left to the person.
@@ -251,6 +296,7 @@ export const REFUSED: Record<Refusal, string> = {
   no_file: "There is no such document for this application.",
   enter_outside_list: "Enter is only allowed to pick an option in an open list. Click the button you mean instead.",
   does_not_fit: "That doesn't fit this box.",
+  code: "The one-time code is between the person and Naruvi: never type it or ask for it. Carry on with the rest of the page.",
 }
 
 /** Long text cut for reading says so, or the model takes it for unfinished and writes it again. */
@@ -267,7 +313,8 @@ export function describe(view: PageView, limit = 6000) {
     if (item.maxLength) parts.push(`max-characters=${item.maxLength}`)
     if (item.editable) parts.push("search-as-you-type")
     if (item.expanded) parts.push("open")
-    if (item.value) parts.push(`value=${shorten(item.value)}`)
+    if (item.code) parts.push(item.value ? "ONE-TIME-CODE-entered-by-the-person" : "ONE-TIME-CODE-not-for-you")
+    else if (item.value) parts.push(`value=${shorten(item.value)}`)
     if (item.checked !== undefined) parts.push(item.checked ? "checked" : "unchecked")
     if (item.options?.length) parts.push(`options=${JSON.stringify(item.options.slice(0, 40))}`)
     if (item.hint) parts.push(`hint=${JSON.stringify(item.hint)}`)
@@ -276,7 +323,7 @@ export function describe(view: PageView, limit = 6000) {
     if (item.disabled) parts.push("disabled")
     if (item.submits) parts.push("submits-form")
     if (item.host) parts.push(`to=${item.host}`)
-    if (item.secret) parts.push("SECRET-not-for-you")
+    if (item.secret && !item.code) parts.push("SECRET-not-for-you")
     return parts.join(" ")
   })
   return `URL: ${view.url}\nTITLE: ${JSON.stringify(view.title)}\n${view.captcha ? "A CAPTCHA is showing.\n" : ""}ELEMENTS:\n${lines.join("\n")}\nVISIBLE TEXT:\n${view.text.slice(0, limit)}`
@@ -284,7 +331,7 @@ export function describe(view: PageView, limit = 6000) {
 
 export const LIVE_STATES = ["starting", "working", "paused", "you", "approval", "question", "sent", "unclear", "stopped", "failed"] as const
 export type LiveState = (typeof LIVE_STATES)[number]
-export const LIVE_PROBLEMS = ["captcha", "login", "host", "model", "long", "timeout", "interrupted", "unreachable", "busy", "declined", "none_sent", "stuck", "unsent"] as const
+export const LIVE_PROBLEMS = ["captcha", "login", "host", "model", "long", "timeout", "interrupted", "unreachable", "busy", "declined", "none_sent", "stuck", "unsent", "code"] as const
 export type LiveProblem = (typeof LIVE_PROBLEMS)[number]
 export const isFinal = (state: LiveState) => ["sent", "unclear", "stopped", "failed"].includes(state)
 
