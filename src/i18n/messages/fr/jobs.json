@@ -95,10 +95,10 @@
       "tracked": "Suivie",
       "track": "La suivre"
     },
+    "link": {"original": "Annonce originale", "edit": "Changer le lien", "add": "Ajouter le lien de l’annonce", "description": "Seul le lien change. Le texte enregistré, la correspondance et vos documents restent tels quels.", "label": "Lien de l’annonce", "save": "Enregistrer", "saved": "Lien enregistré"},
     "overview": {
       "title": "Description du poste",
       "description": "Texte original, conservé tel quel. Traité comme une entrée non fiable par chaque étape d’IA.",
-      "original": "Annonce originale",
       "posted": "Publiée le {date}"
     },
     "insights": {

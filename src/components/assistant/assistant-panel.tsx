@@ -1215,6 +1215,10 @@ const ACTIONS: Record<string, Action> = {
     icon: ArchiveIcon, title: (i, c) => s(i.label) || c.t("title"), details: (i, c) => [c.t("detail", { count: Array.isArray(i.leadIds) ? i.leadIds.length : 0 })],
     done: (o, c) => c.t("done", { count: n(o.dismissed) }),
   },
+  set_job_link: {
+    icon: LinkIcon, title: (i, c) => c.t("title", { label: s(i.label) }), details: (i) => [s(i.url)],
+    done: (_, c) => c.t("done"),
+  },
   tag_job: {
     icon: TagIcon, title: (i, c) => c.t("title", { label: s(i.label) }), details: (i, c) => [list(i.tags).length ? list(i.tags).join(", ") : c.t("none")],
     done: (_, c) => c.t("done"),

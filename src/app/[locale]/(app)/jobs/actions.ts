@@ -14,6 +14,7 @@ import { normalizeWebsite } from "@/lib/company-input"
 import { trackJob } from "@/server/applications/repository"
 import { cleanTags } from "@/lib/similar"
 import { refreshJobInsights } from "@/server/jobs/insights"
+import { LinkTaken, setJobLink } from "@/server/jobs/link"
 import type { JobDraft } from "@/server/jobs/schema"
 import { saveAndTrackJob } from "@/server/integrations/extension"
 import { serverError } from "@/i18n/server-errors"
@@ -57,6 +58,19 @@ export async function refreshJobInsightsAction(jobId: string): Promise<ActionRes
   const insights = await refreshJobInsights(jobId)
   revalidatePath(`/jobs/${jobId}`)
   return insights ? { ok: true, data: null } : { ok: false, error: await serverError("couldntAnalyzeThisPosting") }
+}
+
+/** Corrects or adds the link to a saved job's posting. */
+export async function setJobLinkAction(jobId: string, url: string): Promise<ActionResult<string>> {
+  if (!z.string().uuid().safeParse(jobId).success) return { ok: false, error: await serverError("invalidJob") }
+  try {
+    const saved = await setJobLink({ jobId }, url)
+    revalidatePath("/", "layout")
+    return { ok: true, data: saved.url }
+  } catch (error) {
+    if (error instanceof LinkTaken) return { ok: false, error: await serverError("linkTaken", { title: error.title }) }
+    return { ok: false, error: await serverError(error instanceof z.ZodError ? "invalidLink" : "invalidJob") }
+  }
 }
 
 export async function setJobTagsAction(jobId: string, tags: string[]): Promise<ActionResult<string[]>> {

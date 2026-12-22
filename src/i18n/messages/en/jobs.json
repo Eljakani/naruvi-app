@@ -95,10 +95,10 @@
       "tracked": "Tracked",
       "track": "Track it"
     },
+    "link": {"original": "Original posting", "edit": "Change the link", "add": "Add the posting’s link", "description": "Only the link changes. The saved text, your fit and your documents stay as they are.", "label": "Link to the posting", "save": "Save", "saved": "Link saved"},
     "overview": {
       "title": "Job description",
       "description": "Original text, kept unchanged. Treated as untrusted input by every AI step.",
-      "original": "Original posting",
       "posted": "Posted {date}"
     },
     "insights": {

@@ -11,6 +11,7 @@ import { apiApplication, apiApplications, apiUpdateApplication } from "@/server/
 import { getJob, previewJob, saveJob } from "@/server/jobs/ingest"
 import { refreshJobInsights } from "@/server/jobs/insights"
 import { dismissLead, markLeadImported, newLeads } from "@/server/jobs/leads"
+import { jobLink, setJobLink } from "@/server/jobs/link"
 import { searchJobs } from "@/server/jobs/search"
 import { registrableDomain } from "@/server/jobs/vendor/company-resolver"
 import { changeEntryStatus, changeFact, createEntryFromFields, editProfileDetails, entriesForMatching, getEntry, removeEntry, removeSkills, saveGoals, saveImportedProfile, setEntryGuards, getProfile, listEntries, mergeIntoEntry, updateEntryFields } from "@/server/profile/repository"
@@ -409,6 +410,16 @@ export const assistantTools = {
       for (const id of leadIds) await dismissLead(id)
       refresh()
       return { dismissed: leadIds.length, href: "/jobs" }
+    },
+  }),
+  set_job_link: tool({
+    description: "Propose changing or adding the posting link (URL) of a saved job, from its application or its job id. Only the link changes; the saved text, fit and documents stay. Use the exact link the user gave. Requires approval.",
+    inputSchema: z.object({ applicationId: uuid.optional(), jobId: uuid.optional(), label: z.string().trim().min(1).max(160).describe("e.g. 'DevOps engineer at Example Labs'"), url: jobLink }).refine((value) => value.applicationId || value.jobId, "Give the application or the job"),
+    needsApproval: true,
+    execute: async ({ applicationId, jobId, url }) => {
+      const saved = await setJobLink(applicationId ? { applicationId } : { jobId: jobId! }, url)
+      refresh()
+      return { url: saved.url, href: applicationId ? `/applications/${applicationId}` : `/jobs/${saved.jobId}` }
     },
   }),
   tag_job: tool({

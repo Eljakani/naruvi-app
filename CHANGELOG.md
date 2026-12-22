@@ -3,6 +3,11 @@
 Each release is a signed Git tag `vX.Y.Z` with a GitHub release of the same name.
 Update an installation from a terminal with `naruvi update`.
 
+## 0.8.1 — 2026-12-22
+
+### Added
+- Change or add the link to a saved job's posting, from its page or by asking Naruvi. Only the link changes; the saved text, fit and documents stay.
+
 ## 0.8.0 — 2026-12-21
 
 ### Added

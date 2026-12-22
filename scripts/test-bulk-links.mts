@@ -56,5 +56,26 @@ await checkFits(extra.map(({ id }) => id), async () => {
 })
 for (let wait = 0; finished < 5 && wait < 100; wait++) await new Promise((resolve) => setTimeout(resolve, 20))
 assert.deepEqual([finished, most], [5, 2], "every job is checked, two at a time")
+
+// Changing the link of a saved job.
+{
+  const { applyForms } = await import("../src/server/db/schema")
+  const { LinkTaken, setJobLink } = await import("../src/server/jobs/link")
+  const [nurse] = await db.select().from(jobs).where(eq(jobs.sourceUrl, "https://clinic.example/jobs/nurse"))
+  const [its] = await db.select().from(applications).where(eq(applications.jobId, nurse.id))
+  await db.update(jobs).set({ postingClosedAt: new Date(), postingMisses: 2 }).where(eq(jobs.id, nurse.id))
+  const [form] = await db.insert(applyForms).values({ applicationId: its.id, url: nurse.sourceUrl!, hosts: ["clinic.example"], form: {}, answers: {}, state: "review" }).returning()
+  const link = "https://careers.example/missions/5117?&partner=board"
+  assert.deepEqual(await setJobLink({ applicationId: its.id }, ` ${link} `), { jobId: nurse.id, url: link })
+  const [after] = await db.select().from(jobs).where(eq(jobs.id, nurse.id))
+  assert.deepEqual([after.sourceUrl, after.postingClosedAt, after.postingMisses, after.rawText, after.title], [link, null, 0, nurse.rawText, nurse.title], "only the link and what was known about the old page change")
+  assert.equal((await db.select().from(applyForms).where(eq(applyForms.id, form.id)))[0].state, "cancelled", "a form read on the old page can't be sent any more")
+  await setJobLink({ jobId: nurse.id }, link)
+  const [other] = await db.insert(jobs).values({ title: "Other role", rawText: "text", sourceUrl: "https://careers.example/other" }).returning()
+  await assert.rejects(setJobLink({ jobId: other.id }, link), LinkTaken)
+  for (const bad of ["javascript:alert(1)", "careers.example/1", "https://user:secret@careers.example/1", ""]) await assert.rejects(setJobLink({ jobId: other.id }, bad))
+  await assert.rejects(setJobLink({ applicationId: crypto.randomUUID() }, "https://careers.example/new"))
+}
+
 console.log("bulk links: all checks passed")
 process.exit(0)
