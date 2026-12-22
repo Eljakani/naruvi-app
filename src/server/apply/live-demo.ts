@@ -21,7 +21,8 @@ const PAGES: Record<string, string> = {
 <button type=submit>Continue</button></form>`,
   "POST /apply/2": `<!doctype html><title>Almost done · Example Labs</title>${style}<h1>One last check</h1>
 <div id=check><p>Please confirm you are a person.</p><button type=button style="background:#444" onclick="document.getElementById('check').remove();document.getElementById('rest').hidden=false">I'm not a robot</button><div class=g-recaptcha style="width:300px;height:60px;background:#eee;margin-top:10px"></div></div>
-<form id=rest hidden action="/done" method=post><label for=s>Salary expectation</label><input id=s name=salary><button type=submit>Submit application</button></form>`,
+<form id=rest hidden action="/done" method=post><label>When can you start?</label><div id=start role=combobox aria-haspopup=listbox aria-expanded=false style="position:relative;border:1px solid #888;padding:8px;cursor:pointer" onclick="const l=this.querySelector('[role=listbox]');l.hidden=!l.hidden;this.setAttribute('aria-expanded',String(!l.hidden))"><span class=placeholder>Choose</span><input type=hidden name=start><div role=listbox hidden style="position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #888;z-index:2">${["Right away", "In one month", "In three months"].map((text) => `<div role=option style="padding:8px" onclick="const b=document.getElementById('start');b.querySelector('span').className='';b.querySelector('span').textContent=this.textContent;b.querySelector('input').value=this.textContent">${text}</div>`).join("")}</div></div>
+<label for=s>Salary expectation</label><input id=s name=salary type=number min=20000><button type=submit>Submit application</button></form>`,
   "POST /done": `<!doctype html><title>Thanks</title>${style}<h1>Thank you for applying!</h1><p>We have received your application.</p>`,
 }
 
@@ -54,8 +55,13 @@ export const demoDecide: Decide = async ({ page, said }) => {
   if (/Thank you for applying/i.test(page)) return reply("The company confirmed the application.", [{ do: "finished", summary: "Sent" }])
   const salary = find(/textbox "Salary/)
   if (salary) {
-    const answer = said.at(-1)?.match(/answered: "(.*)"$/)?.[1]
-    if (!answer) return reply("The form asks for a salary, which only you can say.", [{ do: "ask", question: "What salary should I put down?" }])
+    const answered = (topic: RegExp) => said.findLast((line) => topic.test(line))?.match(/(?:answered|said): "(.*)"$/)?.[1]
+    const start = find(/combobox "When can you start/)
+    const when = answered(/When can you start/)
+    if (!when) return reply("The form asks when you can start.", [{ do: "ask", element: start, question: "When can you start?", choices: ["Right away", "In one month", "In three months"] }])
+    if (!/combobox "When can you start\?".* value=/.test(page)) return reply("Choosing your start date.", [{ do: "choose", element: start, option: when }])
+    const answer = answered(/held back/) ?? answered(/What salary/)
+    if (!answer) return reply("The form asks for a salary, which only you can say.", [{ do: "ask", element: salary, question: "What salary should I put down?", choices: ["45 000 €", "50 000 €", "55 000 €"] }])
     return reply("Adding your salary expectation and submitting.", [{ do: "type", element: salary, text: answer }, { do: "click", element: find(/button "Submit application"/) }])
   }
   const name = find(/textbox "Full name/)

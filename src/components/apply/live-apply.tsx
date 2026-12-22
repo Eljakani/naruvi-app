@@ -12,6 +12,7 @@ import { Badge } from "@/components/reui/badge"
 import { Frame, FrameDescription, FrameHeader, FramePanel, FrameTitle } from "@/components/reui/frame"
 import { Timeline, TimelineContent, TimelineDate, TimelineHeader, TimelineIndicator, TimelineItem, TimelineSeparator } from "@/components/reui/timeline"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
@@ -21,7 +22,7 @@ import type { Cursor, LiveSnapshot } from "@/server/apply/live"
 import type { LiveRecord } from "@/server/apply/live-service"
 
 type T = ReturnType<typeof useTranslations<"apply.live">>
-type Control = { do: "pause" | "take_over" | "resume" | "stop" } | { do: "approve" | "decline"; approval: number } | { do: "answer"; text: string } | { do: "allow_host"; host: string } | { do: "attach"; file: "cv" | "letter" | null }
+type Control = { do: "pause" | "take_over" | "resume" | "stop" } | { do: "approve" | "decline"; approval: number } | { do: "answer"; text: string; remember: boolean } | { do: "allow_host"; host: string } | { do: "attach"; file: "cv" | "letter" | null }
 type Point = { x: number; y: number }
 type InputEvent = ({ kind: "move" | "up" } & Point) | ({ kind: "down"; clicks: number } & Point) | ({ kind: "wheel"; dy: number } & Point) | { kind: "key"; key: string } | { kind: "text"; text: string }
 
@@ -111,11 +112,11 @@ export function LiveApply({ applicationId, record, onRestart, onClassic }: { app
         {/* What needs the person comes first, next to the page they are looking at. */}
         <aside className="relative grid gap-4" aria-label={t("side")}>
           <AnimatePresence mode="popLayout" initial={false}>
-            {!final && problem && ["captcha", "login", "model", "long", "stuck"].includes(problem) ? (
+            {!final && problem && ["captcha", "login", "model", "long", "stuck", "unsent"].includes(problem) ? (
               <Panel key={problem}><Alert variant="warning" aria-live="polite"><HandIcon /><AlertTitle className="line-clamp-none text-pretty">{t(`problem.${problem}`)}</AlertTitle></Alert></Panel>
             ) : null}
             {live?.state === "approval" && live.approval ? <Panel key={`approval-${live.approval.id}`}><Approval t={t} host={hostOf(url)} approval={live.approval} control={control} /></Panel> : null}
-            {live?.state === "question" && live.question ? <Panel key={`question-${live.question}`}><Question t={t} question={live.question} control={control} /></Panel> : null}
+            {live?.state === "question" && live.question !== null ? <Panel key={`question-${live.question}`}><Question t={t} question={live.question} choices={live.choices} control={control} /></Panel> : null}
             {live?.choosingFile ? <Panel key="file"><FileChoice t={t} control={control} /></Panel> : null}
             {live?.refused.length ? <Panel key="refused"><Refused t={t} hosts={live.refused} control={control} /></Panel> : null}
             {final ? <Panel key="ending"><Ending t={t} applicationId={applicationId} record={record} state={state} problem={problem} onRestart={onRestart} onClassic={onClassic} /></Panel> : null}
@@ -366,17 +367,23 @@ function Approval({ t, host, approval, control }: { t: T; host: string; approval
   )
 }
 
-function Question({ t, question, control }: { t: T; question: string; control: (body: Control) => Promise<void> }) {
+function Question({ t, question, choices, control }: { t: T; question: string; choices: string[]; control: (body: Control) => Promise<void> }) {
   const [text, setText] = useState("")
+  const [remember, setRemember] = useState(true)
   const ref = useReveal<HTMLDivElement>()
+  // No question of the model's: the person just said "not yet", and Naruvi asks what to change.
+  const change = !question
+  const title = question || t("question.change")
   return (
     <Frame ref={ref} className="scroll-mt-20">
-      <FrameHeader><FrameTitle><h2 className="flex items-start gap-2"><MessageCircleQuestionIcon className="mt-0.5 size-4 shrink-0" /> <span dir="auto" className="[overflow-wrap:anywhere]">{question}</span></h2></FrameTitle><FrameDescription>{t("question.note")}</FrameDescription></FrameHeader>
+      <FrameHeader><FrameTitle><h2 className="flex items-start gap-2"><MessageCircleQuestionIcon className="mt-0.5 size-4 shrink-0" /> <span dir="auto" className="[overflow-wrap:anywhere]">{title}</span></h2></FrameTitle><FrameDescription>{t(change ? "question.changeNote" : "question.note")}</FrameDescription></FrameHeader>
       <FramePanel>
-        <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void control({ do: "answer", text: text.trim() }) }}>
-          <Textarea autoFocus rows={2} maxLength={2000} value={text} placeholder={t("question.placeholder")} aria-label={question} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} />
+        {choices.length ? <div className="mb-3 flex flex-wrap gap-2">{choices.map((choice) => <Button key={choice} size="sm" variant="outline" className="h-auto min-h-8 max-w-full whitespace-normal py-1.5 text-start transition-transform active:scale-[0.97] motion-reduce:active:scale-100" onClick={() => control({ do: "answer", text: choice, remember })}><bdi>{choice}</bdi></Button>)}</div> : null}
+        <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); if (text.trim()) void control({ do: "answer", text: text.trim(), remember }) }}>
+          <Textarea autoFocus rows={2} maxLength={2000} value={text} placeholder={t("question.placeholder")} aria-label={title} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit() } }} />
+          <label className="flex items-center gap-2 py-1 text-sm"><Checkbox checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} /> {t("question.remember")}</label>
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => control({ do: "resume" })}>{t("question.skip")}</Button>
+            {change ? null : <Button type="button" variant="ghost" onClick={() => control({ do: "resume" })}>{t("question.skip")}</Button>}
             <Button type="submit" disabled={!text.trim()}>{t("question.send")}</Button>
           </div>
         </form>
@@ -493,7 +500,7 @@ function Log({ t, steps }: { t: T; steps: LiveStep[] }) {
   )
 }
 
-const KINDS = new Set(["opened", "note", "type", "choose", "check", "click", "upload", "press", "scroll", "wait", "question", "answer", "finished", "approved", "declined", "confirmed", "allowed", "login", "captcha", "left_secret", "left_personal"])
+const KINDS = new Set(["opened", "note", "type", "choose", "check", "click", "upload", "press", "scroll", "wait", "question", "answer", "finished", "approved", "declined", "confirmed", "allowed", "login", "captcha", "left_secret", "left_personal", "failed", "remembered"])
 function stepText(t: T, step: LiveStep) {
   if (!KINDS.has(step.kind)) return step.text
   return t(`kind.${step.kind as "note"}`, { text: isolate(step.text) })

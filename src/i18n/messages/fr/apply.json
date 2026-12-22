@@ -183,7 +183,8 @@
         "busy": "Une autre candidature en direct est en cours.",
         "declined": "Vous n’avez pas approuvé l’envoi.",
         "none_sent": "Rien n’a été envoyé.",
-        "stuck": "Naruvi n’avance plus sur cette page. Prenez la main, ou continuez pour qu’il réessaie."
+        "stuck": "Naruvi n’avance plus sur cette page. Prenez la main, ou continuez pour qu’il réessaie.",
+        "unsent": "Le formulaire est prêt mais n’a pas été envoyé. Continuez pour que Naruvi clique sur envoyer et demande votre accord, ou prenez la main pour le terminer."
       },
       "pause": "Pause",
       "resume": "Continuer",
@@ -205,7 +206,10 @@
         "placeholder": "Votre réponse",
         "send": "Répondre",
         "skip": "Passer",
-        "note": "Votre réponse ne sert qu’à cette candidature."
+        "note": "Répondez avec vos mots : Naruvi rédige la réponse comme le formulaire l’attend.",
+        "change": "Que faut-il changer ?",
+        "changeNote": "Dites-le avec vos mots. Vous reverrez la page avant tout envoi.",
+        "remember": "Retenir pour les autres candidatures"
       },
       "file": {
         "title": "La page demande un fichier",
@@ -250,7 +254,9 @@
         "login": "La page demande une connexion",
         "captcha": "La page affiche un captcha",
         "left_secret": "Laissé vide (privé) : {text}",
-        "left_personal": "Laissé vide (personnel) : {text}"
+        "left_personal": "Laissé vide (personnel) : {text}",
+        "failed": "Impossible de remplir {text}",
+        "remembered": "Retenu · {text}"
       },
       "approvals": "{count, plural, =0 {Aucune page envoyée} one {# page envoyée} other {# pages envoyées}}",
       "outcome": {
