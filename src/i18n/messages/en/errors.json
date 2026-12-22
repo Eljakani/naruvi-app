@@ -7,6 +7,7 @@
     "interviewNotFound": "Interview not found.",
     "couldntDownloadTheInterview": "Couldn’t download the interview. Try again.",
     "noLanguageModelConfigured": "No language model configured. Add one in Integrations.",
+    "invalidLink": "Enter the full link, starting with https://", "linkTaken": "Another saved job already uses this link: {title}.",
     "invalidJob": "Invalid job.",
     "couldntAnalyzeThisPosting": "Couldn’t analyze this posting. See Runs for details.",
     "fitCheckFailed": "The fit check didn’t finish. Try again; Naruvi’s work has the details.",

@@ -1,11 +1,11 @@
 import { Suspense } from "react"
-import { AlertTriangleIcon, BriefcaseBusinessIcon, CalendarIcon, ExternalLinkIcon, GlobeIcon, MapPinIcon, WalletIcon } from "lucide-react"
+import { AlertTriangleIcon, BriefcaseBusinessIcon, CalendarIcon, GlobeIcon, MapPinIcon, WalletIcon } from "lucide-react"
 import { JobDescription } from "@/components/jobs/job-description"
 import { JobInsights } from "@/components/jobs/job-insights"
+import { JobLink } from "@/components/jobs/job-link"
 import { JobTags } from "@/components/jobs/job-tags"
 import { SalaryCard } from "@/components/jobs/salary-card"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { allTags } from "@/server/companies/repository"
@@ -58,13 +58,7 @@ export async function JobOverview({ job }: { job: Job }) {
         <CardHeader>
           <CardTitle>{t("title")}</CardTitle>
           <CardDescription>{t("description")}</CardDescription>
-          {job.sourceUrl ? (
-            <CardAction>
-              <Button variant="outline" size="sm" nativeButton={false} render={<a href={job.sourceUrl} target="_blank" rel="noreferrer" />}>
-                <ExternalLinkIcon /> {t("original")}
-              </Button>
-            </CardAction>
-          ) : null}
+          <CardAction><JobLink jobId={job.id} url={job.sourceUrl} /></CardAction>
         </CardHeader>
         <CardContent>
           <JobDescription text={job.rawText} />
