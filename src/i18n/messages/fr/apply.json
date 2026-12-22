@@ -184,7 +184,8 @@
         "declined": "Vous n’avez pas approuvé l’envoi.",
         "none_sent": "Rien n’a été envoyé.",
         "stuck": "Naruvi n’avance plus sur cette page. Prenez la main, ou continuez pour qu’il réessaie.",
-        "unsent": "Le formulaire est prêt mais n’a pas été envoyé. Continuez pour que Naruvi clique sur envoyer et demande votre accord, ou prenez la main pour le terminer."
+        "unsent": "Le formulaire est prêt mais n’a pas été envoyé. Continuez pour que Naruvi clique sur envoyer et demande votre accord, ou prenez la main pour le terminer.",
+        "code": "Le site vous a envoyé un code à usage unique."
       },
       "pause": "Pause",
       "resume": "Continuer",
@@ -256,7 +257,9 @@
         "left_secret": "Laissé vide (privé) : {text}",
         "left_personal": "Laissé vide (personnel) : {text}",
         "failed": "Impossible de remplir {text}",
-        "remembered": "Retenu · {text}"
+        "remembered": "Retenu · {text}",
+        "code": "Code à usage unique saisi",
+        "code_wanted": "La page demande un code à usage unique"
       },
       "approvals": "{count, plural, =0 {Aucune page envoyée} one {# page envoyée} other {# pages envoyées}}",
       "outcome": {
@@ -278,6 +281,20 @@
         "down": "Défiler vers le bas",
         "erase": "Effacer le dernier caractère",
         "enter": "Entrée"
+      },
+      "code": {
+        "title": "Saisissez le code reçu",
+        "body": "{host} vous a envoyé un code à usage unique, en général par e-mail ou SMS.",
+        "bodyLength": "{host} vous a envoyé un code à usage unique de {count} caractères, en général par e-mail ou SMS.",
+        "label": "Code à usage unique",
+        "note": "Collez-le en entier. Naruvi le met seulement dans la page : l’IA ne le voit jamais et il n’est pas enregistré.",
+        "none": "Je n’en ai pas encore",
+        "send": "Saisir le code",
+        "error": {
+          "wrong": "La page n’a pas accepté ce code. Vérifiez-le ou utilisez le plus récent.",
+          "length": "{count, plural, =0 {Ce code est trop long pour la page.} other {La page attend # caractères.}}",
+          "failed": "Le code n’a pas pu être saisi. Réessayez, ou tapez-le dans l’aperçu puis rendez la main."
+        }
       }
     }
   },

@@ -1,6 +1,6 @@
 import "server-only"
-import type { Browser, BrowserContext, CDPSession, FileChooser, Page } from "playwright"
-import { ACTIONS_PER_TURN, ADDRESS_HOSTS, CAPTCHA_HOSTS, REFUSED, browseReply, dateFor, describe, fitText, isFinal, isTracker, judge, pageView, pickOption, sameCompany, shorten, siteOf, waitingToSend, worthKeeping, type BrowseAction, type BrowseReply, type LiveProblem, type LiveState, type LiveStep, type PageView } from "@/lib/browse"
+import type { Browser, BrowserContext, CDPSession, FileChooser, Page, Request } from "playwright"
+import { ACTIONS_PER_TURN, ADDRESS_HOSTS, CAPTCHA_HOSTS, REFUSED, browseReply, codeBoxes, codeRejected, dateFor, describe, fitText, isFinal, isTracker, joinBoxes, judge, pageView, pickOption, sameCompany, shorten, siteOf, waitingToSend, worthKeeping, type BrowseAction, type BrowseReply, type LiveProblem, type LiveState, type LiveStep, type PageView } from "@/lib/browse"
 import { resolvePublicAddress } from "@/server/assets/public-url"
 import { launchGuarded, openGuard, type Guard } from "@/server/browser/guard"
 import { CONFIRMED, type Resolver, type Upload } from "./browser"
@@ -62,11 +62,14 @@ export type LiveInput =
   | { kind: "key"; key: string }
   | { kind: "text"; text: string }
 export type Approval = { id: number; element: number; label: string; rows: { label: string; value: string }[] }
+export type CodeError = "wrong" | "length" | "failed"
 export type LiveSnapshot = {
   id: string; state: LiveState; problem: LiveProblem | null; url: string; hosts: string[]; refused: string[]; locked: boolean
   steps: LiveStep[]; approval: Approval | null; question: string | null
   /** Answers to pick from, when the question has a few. */
-  choices: string[]; choosingFile: boolean; approvals: number; tokens: number; turns: number
+  choices: string[]; choosingFile: boolean; approvals: number;
+  /** A one-time code the page waits for: how many characters its boxes take, when that is known, and what went wrong with the last one. */
+  code: { length: number | null; error: CodeError | null } | null; tokens: number; turns: number
 }
 type Listener = (event: { type: "state"; snapshot: LiveSnapshot } | { type: "frame"; frame: Frame } | { type: "cursor"; cursor: Cursor | null }) => void
 
@@ -108,6 +111,8 @@ export class LiveSession {
   private navigations = 0
   private inFlight = new Map<unknown, number>()
   private lastTraffic = 0
+  /** Since when a new tab is on its way: it is only announced once its site has answered. */
+  private opening = 0
   /** Empty after "not yet": the screen asks what should change. */
   private question: string | null = null
   private choices: string[] = []
@@ -120,6 +125,17 @@ export class LiveSession {
   /** The same steps on the same page, counted: three times is going in circles. */
   private repeats = new Map<string, number>()
   private nudges = 0
+  /** Turns in a row in which nothing could be done. */
+  private fruitless = 0
+  private did = false
+  /** What was left to the person, said once each. */
+  private left = new Set<string>()
+  private code: LiveSnapshot["code"] = null
+  /** The person gave a code, after this many approvals. */
+  private codeGiven: number | null = null
+  /** They went on without one: not asked again until something was clicked. */
+  private codeSkipped = false
+  private codeBack = false
   private chooser: FileChooser | null = null
   /** The page the person handed back on: a solved CAPTCHA or a sign-in box still showing there is theirs, not a new problem. */
   private handedBackOn = ""
@@ -154,7 +170,7 @@ export class LiveSession {
   snapshot(): LiveSnapshot {
     return {
       id: this.options.id, state: this.state, problem: this.problem, url: this.url, hosts: [...this.hosts], refused: [...(this.guard?.refused ?? [])].filter((host) => this.asked.has(host) && !this.permitted(host) && !isTracker(host)).slice(0, 12),
-      locked: this.locked, steps: this.steps.slice(-80), approval: this.approval, question: this.question, choices: this.choices, choosingFile: Boolean(this.chooser), approvals: this.approvals, tokens: this.tokens, turns: this.turns,
+      locked: this.locked, steps: this.steps.slice(-80), approval: this.approval, question: this.question, choices: this.choices, choosingFile: Boolean(this.chooser), code: this.code, approvals: this.approvals, tokens: this.tokens, turns: this.turns,
     }
   }
 
@@ -174,6 +190,7 @@ export class LiveSession {
   /** Back to Naruvi, which reads the page again first. */
   resume() {
     if (!["paused", "you", "question"].includes(this.state)) return
+    if (this.code) { this.code = null; this.codeBack = true }
     if (this.problem === "long") this.budget = this.turns + 20
     if (this.state === "you") this.history.push("The person used the page themselves. Read it again before doing anything.")
     if (this.state === "question") this.history.push(this.question ? `The person skipped your question ${JSON.stringify(this.question)}: leave that part empty and don't ask again.` : "The person didn't say what to change. Don't send unless they ask.")
@@ -199,6 +216,82 @@ export class LiveSession {
     this.step("you", "answer", text.slice(0, 2000))
     this.question = null
     this.set("working")
+  }
+  /**
+   * The one-time code the site sent to the person. Naruvi puts it in the page's boxes and nowhere else:
+   * the model, the log and the saved answers never get it.
+   */
+  enterCode(text: string) {
+    this.inputs = this.inputs.then(() => this.fillCode(text).catch(() => this.codeFailed("failed")))
+    return this.inputs
+  }
+  private codeFailed(error: CodeError) {
+    if (this.state !== "you" || !this.code) return
+    this.code = { ...this.code, error }
+    this.emitState()
+  }
+  private async fillCode(text: string) {
+    const page = this.page
+    if (this.state !== "you" || !this.code || !page) return
+    const read = async () => { const view = pageView.safeParse(await this.evaluate(SNAPSHOT).catch(() => null)); return view.success ? codeBoxes(view.data) : null }
+    const boxes = await read()
+    if (!boxes?.length) return this.resume()
+    const split = boxes.length > 1
+    // Codes are often shown in groups: 123-456 is six characters in six boxes.
+    const code = text.replace(split ? /[\s\p{Pd}]/gu : /\s/g, "")
+    if (!code || split && [...code].length !== boxes.length || !split && boxes[0].maxLength && code.length > boxes[0].maxLength) return this.codeFailed("length")
+    if (!this.locked) this.lock()
+    this.filled = true
+    const at = (box: PageView["elements"][number]) => page.locator(`[data-naruvi-el="${box.id}"]`)
+    const url = page.url(), navigations = this.navigations
+    const holds = async () => {
+      // Many pages check the code by themselves once the last character is in, and move on.
+      await this.breathe(200)
+      if (this.navigations > navigations || page.url() !== url) return true
+      const now = await read()
+      return now !== null && (!now.length || now.map((box) => box.value).join("").toLowerCase() === code.toLowerCase())
+    }
+    const clear = async () => { for (const box of (await read()) ?? []) if (box.value) await at(box).fill("", { timeout: 2_000 }) }
+    await clear()
+    let done = false
+    if (split) {
+      // Box by box, whether or not the page moves to the next one by itself.
+      const letters = [...code]
+      for (const [index, box] of boxes.entries()) { await at(box).focus({ timeout: 2_000 }); await page.keyboard.type(letters[index]) }
+      done = await holds()
+      if (!done) { await clear(); const first = (await read())?.[0]; if (first) { await at(first).click({ timeout: 2_000 }); await page.keyboard.type(code, { delay: 60 }); done = await holds() } }
+    } else { await at(boxes[0]).focus({ timeout: 2_000 }); await page.keyboard.type(code, { delay: 20 }); done = await holds() }
+    if (this.state !== "you") return
+    if (!done) return this.codeFailed("failed")
+    this.code = null
+    this.codeGiven = this.approvals
+    this.codeBack = false
+    this.problem = null
+    this.repeats.clear()
+    this.nudges = 0
+    this.step("you", "code", "")
+    this.history.push("The person entered the one-time code. Go on: if the page still has a button that sends or verifies, click it.")
+    this.set("working")
+  }
+  /** Whether the page waits for a one-time code only the person has. Never the model's business. */
+  private codeWanted(view: PageView) {
+    const boxes = codeBoxes(view)
+    for (const box of boxes) box.code = true
+    if (!boxes.length) { this.codeGiven = null; this.codeBack = false; return false }
+    const empty = boxes.some((box) => !box.value)
+    if (this.codeBack) {
+      this.codeBack = false
+      if (!empty) this.codeGiven = this.approvals
+      else {
+        this.codeSkipped = true
+        this.history.push("The person has no one-time code yet. If the page has a button that sends one, click it. Otherwise carry on with the rest.")
+      }
+    }
+    const wrong = this.codeGiven !== null && (empty || this.approvals > this.codeGiven && codeRejected(view, boxes))
+    if (!wrong && (!empty || this.codeSkipped)) return false
+    this.codeGiven = null
+    this.code = { length: boxes.length > 1 ? boxes.length : null, error: wrong ? "wrong" : null }
+    return true
   }
   /** `id` is the approval the person was looking at: a late second click can't approve the next page. */
   decide(approved: boolean, id: number) { if (this.state === "approval" && this.approval?.id === id) this.settleApproval(approved) }
@@ -274,6 +367,7 @@ export class LiveSession {
         this.emitState()
         return void await route.abort("aborted").catch(() => {})
       }
+      if (request.isNavigationRequest() && this.page && !this.page.frames().some((frame) => frame === ownerOf(request))) this.opening = Date.now()
       if (request.method() !== "GET" && request.method() !== "HEAD") this.writes += 1
       await route.continue().catch(() => {})
     })
@@ -293,11 +387,13 @@ export class LiveSession {
     // New tabs become the one tab: the person watches a single page.
     this.context.on("page", (opened) => {
       if (opened === page) return
+      // Until it has moved here, the page isn't done reacting.
+      this.opening = Date.now()
       void opened.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => {}).then(async () => {
         const target = opened.url()
         await opened.close().catch(() => {})
         if (/^https?:/.test(target)) await page.goto(target, { waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => {})
-      })
+      }).finally(() => { this.opening = 0; this.lastTraffic = Date.now() })
     })
     this.cdp = await this.context.newCDPSession(page)
     let last = 0
@@ -349,6 +445,7 @@ export class LiveSession {
   /** Nothing the page asked for is still on its way. */
   private quiet(ms = 400) {
     const now = Date.now()
+    if (now - this.opening < 8_000) return false
     return now - this.lastTraffic >= ms && ![...this.inFlight.values()].some((since) => now - since < STALE_MS)
   }
 
@@ -403,6 +500,7 @@ export class LiveSession {
         const theirs = this.handedBackOn === view.url
         if (view.password && !theirs) { this.need("login"); continue }
         if (view.captcha && !theirs) { this.need("captcha"); continue }
+        if (this.codeWanted(view)) { this.need("code"); continue }
         if (this.turns >= this.budget) { this.problem = "long"; this.set("paused"); continue }
         this.turns += 1
         let reply: BrowseReply
@@ -424,7 +522,11 @@ export class LiveSession {
         if (times >= 3 && !this.idle) { this.repeats.clear(); this.problem = "stuck"; this.set("paused"); continue }
         if (times === 2) this.history.push("You already did exactly this on exactly this page and nothing changed. Do something different.")
         if (reply.note) this.step("naruvi", "note", reply.note.slice(0, 300))
+        this.did = false
         await this.act(reply.actions.slice(0, ACTIONS_PER_TURN), view)
+        // Asking for the same refused things in other words is going in circles too.
+        this.fruitless = this.did || this.state !== "working" ? 0 : this.fruitless + 1
+        if (this.fruitless >= 3) { this.fruitless = 0; this.problem = "stuck"; this.set("paused") }
       }
     } catch (error) {
       // Stopped by the person in the middle of a step: nothing went wrong.
@@ -444,7 +546,8 @@ export class LiveSession {
       const name = item ? JSON.stringify(item.label.slice(0, 80)) : ""
       if (verdict.verdict === "refuse") {
         this.history.push(`${summary(action, name)}: refused. ${REFUSED[verdict.reason]}${verdict.detail ? ` ${verdict.detail}` : ""}`)
-        if (verdict.reason === "secret" || verdict.reason === "personal") this.step("system", `left_${verdict.reason}`, item?.label ?? "")
+        const known = `${verdict.reason} ${item?.label ?? ""}`
+        if ((verdict.reason === "secret" || verdict.reason === "personal") && !this.left.has(known) && this.left.add(known)) this.step("system", `left_${verdict.reason}`, item?.label ?? "")
         continue
       }
       if (verdict.verdict === "ask") {
@@ -551,6 +654,8 @@ export class LiveSession {
       return action.do === "click" ? true : false
     }
     if (fills) this.filled = true
+    this.did = true
+    if (action.do === "click") this.codeSkipped = false
     await this.breathe()
     const after = item && fills ? await this.evaluate<Checked | null>(check(item.id, false)).catch(() => null) : null
     this.step("naruvi", action.do, describeAction(action, item?.label ?? "", action.do === "type" ? after?.value : undefined))
@@ -622,6 +727,7 @@ export class LiveSession {
       return options
     }
     this.filled = true
+    this.did = true
     let options = item.expanded ? await read() : []
     if (!options.length) { await target.click({ timeout: 3_000 }); options = await settled(item.editable ? 700 : 3_000) }
     let at = pickOption(options, wanted)
@@ -688,7 +794,7 @@ export class LiveSession {
   /** Shows the page as it will be sent and waits for the person. */
   private async askApproval(element: number, label: string) {
     const rows = await this.evaluate<{ label: string; value: string }[]>(FILLED).catch(() => [])
-    this.approval = { id: (this.asks += 1), element, label, rows }
+    this.approval = { id: (this.asks += 1), element, label, rows: joinBoxes(rows) }
     this.set("approval")
     const approved = await new Promise<boolean>((done) => { this.decision = done })
     this.approval = null
@@ -734,9 +840,9 @@ export class LiveSession {
     return true
   }
 
-  private need(problem: "login" | "captcha") {
+  private need(problem: "login" | "captcha" | "code") {
     this.problem = problem
-    this.step("system", problem, "")
+    this.step("system", problem === "code" ? "code_wanted" : problem, "")
     this.set("you")
   }
 
@@ -792,6 +898,9 @@ export class LiveSession {
   /** The last view, for saving. */
   lastFrame() { return this.frame }
 }
+
+/** The frame a request belongs to; a tab that is still opening has none yet. */
+function ownerOf(request: Request) { try { return request.frame() } catch { return null } }
 
 /** What a person would notice changing. */
 const fingerprint = (view: PageView) => JSON.stringify([view.url, view.text.length, view.elements.map((item) => [item.role, item.label, item.value, item.checked, item.expanded, item.disabled, item.options?.length])])

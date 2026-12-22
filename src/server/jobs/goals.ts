@@ -9,7 +9,7 @@ import { getProfile } from "@/server/profile/repository"
 export async function refreshGoalVerdicts(jobIds?: string[]) {
   if (jobIds && !jobIds.length) return
   const profile = await getProfile()
-  const rows = await db.select({ id: jobs.id, board: jobs.board, location: jobs.location, remote: jobs.remote, insights: jobs.insights }).from(jobs).where(jobIds ? inArray(jobs.id, jobIds) : undefined)
+  const rows = await db.select({ id: jobs.id, board: jobs.board, title: jobs.title, location: jobs.location, remote: jobs.remote, insights: jobs.insights }).from(jobs).where(jobIds ? inArray(jobs.id, jobIds) : undefined)
   const byVerdict = new Map<string, string[]>()
   for (const row of rows) {
     // A spontaneous application has no posting to check.

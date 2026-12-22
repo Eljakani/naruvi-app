@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref } from "react"
 import { useRouter } from "next/navigation"
 import { AnimatePresence, MotionConfig, motion } from "motion/react"
-import { AlertTriangleIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, CircleCheckBigIcon, CornerDownLeftIcon, DeleteIcon, FileTextIcon, HandIcon, MessageCircleQuestionIcon, MousePointerClickIcon, PauseIcon, PlayIcon, RotateCwIcon, SendIcon, ShieldCheckIcon, SquareIcon } from "lucide-react"
+import { AlertTriangleIcon, ArrowDownIcon, ArrowUpIcon, CheckIcon, CircleCheckBigIcon, CornerDownLeftIcon, DeleteIcon, FileTextIcon, HandIcon, KeyRoundIcon, MessageCircleQuestionIcon, MousePointerClickIcon, PauseIcon, PlayIcon, RotateCwIcon, SendIcon, ShieldCheckIcon, SquareIcon } from "lucide-react"
 import { useLocale, useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { settleLiveAction } from "@/app/[locale]/(app)/applications/apply-actions"
@@ -22,7 +22,7 @@ import type { Cursor, LiveSnapshot } from "@/server/apply/live"
 import type { LiveRecord } from "@/server/apply/live-service"
 
 type T = ReturnType<typeof useTranslations<"apply.live">>
-type Control = { do: "pause" | "take_over" | "resume" | "stop" } | { do: "approve" | "decline"; approval: number } | { do: "answer"; text: string; remember: boolean } | { do: "allow_host"; host: string } | { do: "attach"; file: "cv" | "letter" | null }
+type Control = { do: "pause" | "take_over" | "resume" | "stop" } | { do: "approve" | "decline"; approval: number } | { do: "answer"; text: string; remember: boolean } | { do: "code"; text: string } | { do: "allow_host"; host: string } | { do: "attach"; file: "cv" | "letter" | null }
 type Point = { x: number; y: number }
 type InputEvent = ({ kind: "move" | "up" } & Point) | ({ kind: "down"; clicks: number } & Point) | ({ kind: "wheel"; dy: number } & Point) | { kind: "key"; key: string } | { kind: "text"; text: string }
 
@@ -104,7 +104,7 @@ export function LiveApply({ applicationId, record, onRestart, onClassic }: { app
             {!final && live ? <Controls t={t} state={state} control={control} /> : null}
           </FrameHeader>
           <FramePanel className="overflow-hidden p-0">
-            {showPicture ? <Preview t={t} canvas={canvas} painted={painted} cursor={state === "working" || state === "approval" || state === "paused" ? cursor : null} waiting={state === "approval"} driving={state === "you"} loading={!painted && !final} send={send} />
+            {showPicture ? <Preview t={t} canvas={canvas} painted={painted} cursor={state === "working" || state === "approval" || state === "paused" ? cursor : null} waiting={state === "approval"} driving={state === "you"} typing={state === "you" && !live?.code} loading={!painted && !final} send={send} />
               : <p className="px-4 py-10 text-center text-sm text-muted-foreground">{t("noPicture")}</p>}
           </FramePanel>
         </Frame>
@@ -116,6 +116,7 @@ export function LiveApply({ applicationId, record, onRestart, onClassic }: { app
               <Panel key={problem}><Alert variant="warning" aria-live="polite"><HandIcon /><AlertTitle className="line-clamp-none text-pretty">{t(`problem.${problem}`)}</AlertTitle></Alert></Panel>
             ) : null}
             {live?.state === "approval" && live.approval ? <Panel key={`approval-${live.approval.id}`}><Approval t={t} host={hostOf(url)} approval={live.approval} control={control} /></Panel> : null}
+            {live?.state === "you" && live.code ? <Panel key="code"><Code t={t} host={hostOf(url)} code={live.code} control={control} /></Panel> : null}
             {live?.state === "question" && live.question !== null ? <Panel key={`question-${live.question}`}><Question t={t} question={live.question} choices={live.choices} control={control} /></Panel> : null}
             {live?.choosingFile ? <Panel key="file"><FileChoice t={t} control={control} /></Panel> : null}
             {live?.refused.length ? <Panel key="refused"><Refused t={t} hosts={live.refused} control={control} /></Panel> : null}
@@ -216,13 +217,14 @@ function Controls({ t, state, control }: { t: T; state: LiveState; control: (bod
 }
 
 /** The page as pictures. While the person drives, their pointer, wheel and keys are forwarded; nothing is forwarded otherwise. */
-function Preview({ t, canvas, painted, cursor, waiting, driving, loading, send }: { t: T; canvas: Ref<HTMLCanvasElement>; painted: boolean; cursor: Cursor | null; waiting: boolean; driving: boolean; loading: boolean; send: (event: InputEvent) => void }) {
+function Preview({ t, canvas, painted, cursor, waiting, driving, typing, loading, send }: { t: T; canvas: Ref<HTMLCanvasElement>; painted: boolean; cursor: Cursor | null; waiting: boolean; driving: boolean; typing: boolean; loading: boolean; send: (event: InputEvent) => void }) {
   const box = useRef<HTMLDivElement>(null)
   const escapes = useRef(0)
   const press = useRef({ at: 0, x: 0, y: 0, clicks: 0 })
   const [tap, setTap] = useState<(Point & { at: number }) | null>(null)
 
-  useEffect(() => { if (driving) box.current?.focus({ preventScroll: true }) }, [driving])
+  // Not while a code is asked for: that box, next to the page, has the keyboard.
+  useEffect(() => { if (typing) box.current?.focus({ preventScroll: true }) }, [typing])
   // Not a React handler: those are passive for wheel, and Naruvi's own page would scroll along.
   useEffect(() => {
     const element = box.current
@@ -392,6 +394,34 @@ function Question({ t, question, choices, control }: { t: T; question: string; c
   )
 }
 
+/** A one-time code the site sent: one box here, however many the page has. */
+function Code({ t, host, code, control }: { t: T; host: string; code: NonNullable<LiveSnapshot["code"]>; control: (body: Control) => Promise<void> }) {
+  const [text, setText] = useState("")
+  const [busy, setBusy] = useState(false)
+  const ref = useReveal<HTMLDivElement>()
+  const error = code.error ? t(`code.error.${code.error}`, { count: code.length ?? 0 }) : null
+  const submit = async () => { if (!text.trim() || busy) return; setBusy(true); await control({ do: "code", text: text.trim() }); setBusy(false) }
+  return (
+    <Frame ref={ref} className="scroll-mt-20">
+      <FrameHeader>
+        <FrameTitle><h2 className="flex items-start gap-2"><KeyRoundIcon className="mt-0.5 size-4 shrink-0" /> {t("code.title")}</h2></FrameTitle>
+        <FrameDescription>{code.length ? t("code.bodyLength", { host: isolate(host), count: code.length }) : t("code.body", { host: isolate(host) })}</FrameDescription>
+      </FrameHeader>
+      <FramePanel>
+        <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); void submit() }}>
+          <Input autoFocus dir="ltr" name="code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="send" maxLength={40} value={text} readOnly={busy} aria-label={t("code.label")} aria-invalid={error ? true : undefined} aria-describedby={error ? "live-code-error live-code-note" : "live-code-note"} className="h-11 text-center font-mono text-lg tracking-[0.2em] md:text-lg" onChange={(event) => setText(event.target.value)} />
+          {error && !busy ? <p id="live-code-error" role="alert" className="text-sm text-destructive">{error}</p> : null}
+          <p id="live-code-note" className="text-xs text-muted-foreground text-pretty">{t("code.note")}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="ghost" disabled={busy} onClick={() => control({ do: "resume" })}>{t("code.none")}</Button>
+            <Button type="submit" disabled={busy || !text.trim()}>{busy ? <Spinner /> : null} {t("code.send")}</Button>
+          </div>
+        </form>
+      </FramePanel>
+    </Frame>
+  )
+}
+
 function FileChoice({ t, control }: { t: T; control: (body: Control) => Promise<void> }) {
   return (
     <Alert>
@@ -500,7 +530,7 @@ function Log({ t, steps }: { t: T; steps: LiveStep[] }) {
   )
 }
 
-const KINDS = new Set(["opened", "note", "type", "choose", "check", "click", "upload", "press", "scroll", "wait", "question", "answer", "finished", "approved", "declined", "confirmed", "allowed", "login", "captcha", "left_secret", "left_personal", "failed", "remembered"])
+const KINDS = new Set(["opened", "note", "type", "choose", "check", "click", "upload", "press", "scroll", "wait", "question", "answer", "finished", "approved", "declined", "confirmed", "allowed", "login", "captcha", "code", "code_wanted", "left_secret", "left_personal", "failed", "remembered"])
 function stepText(t: T, step: LiveStep) {
   if (!KINDS.has(step.kind)) return step.text
   return t(`kind.${step.kind as "note"}`, { text: isolate(step.text) })

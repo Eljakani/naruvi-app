@@ -3,6 +3,17 @@
 Each release is a signed Git tag `vX.Y.Z` with a GitHub release of the same name.
 Update an installation from a terminal with `naruvi update`.
 
+## 0.9.1 — 2026-12-22
+
+### Added
+- **Live applications ask you for one-time codes.** When a site emails or texts you a code, Naruvi shows one box to paste it in and fills the page's boxes itself, even when there is one for each character. It tells you when the page didn't accept the code. The AI never sees it, and it isn't saved.
+
+### Fixed
+- A job is now compared with the search goal its title is about, in English or French. With several goals for the same contract and place, the first one was always used.
+- A live application could go in circles over a one-time code, and keep one character of it as a saved answer.
+- A live application that keeps trying something it isn't allowed to do now pauses for you, and says only once what it left alone.
+- Naruvi clicked "Apply" again when a site was slow to open its form in a new tab.
+
 ## 0.9.0 — 2026-12-22
 
 ### Changed
