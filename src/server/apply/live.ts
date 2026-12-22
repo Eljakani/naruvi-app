@@ -1,10 +1,10 @@
 import "server-only"
 import type { Browser, BrowserContext, CDPSession, FileChooser, Page } from "playwright"
-import { CAPTCHA_HOSTS, REFUSED, browseReply, describe, isFinal, judge, pageView, siteOf, type BrowseAction, type BrowseReply, type LiveProblem, type LiveState, type LiveStep, type PageView } from "@/lib/browse"
+import { ACTIONS_PER_TURN, ADDRESS_HOSTS, CAPTCHA_HOSTS, REFUSED, browseReply, dateFor, describe, fitText, isFinal, isTracker, judge, pageView, pickOption, sameCompany, shorten, siteOf, waitingToSend, worthKeeping, type BrowseAction, type BrowseReply, type LiveProblem, type LiveState, type LiveStep, type PageView } from "@/lib/browse"
 import { resolvePublicAddress } from "@/server/assets/public-url"
 import { launchGuarded, openGuard, type Guard } from "@/server/browser/guard"
 import { CONFIRMED, type Resolver, type Upload } from "./browser"
-import { FILLED, FOCUS_IN_LIST, SNAPSHOT, check } from "./live-script"
+import { FILLED, FOCUS_IN_LIST, SNAPSHOT, check, openOptions, pickedOption } from "./live-script"
 
 /**
  * A live application: a guarded browser that Naruvi works and the person watches,
@@ -21,11 +21,16 @@ export const VIEWPORT = { width: 1280, height: 860 }
 /** About 30 pictures a second at most. */
 const FRAME_MS = 33
 /** How long the preview's cursor gets to reach an element before Naruvi acts on it. Only when someone is watching. */
-const GLIDE_MS = 260
+const GLIDE_MS = 380
+/** A breath after each step, so a watching person can follow and the page can react. */
+const BREATH_MS = 350
+/** The longest a page gets to finish loading before it is read as it is. */
+const SETTLE_MS = 10_000
+/** A request older than this is a page keeping a line open, not one still loading. */
+const STALE_MS = 6_000
 const SESSION_MS = 30 * 60_000
 const WAIT_FOR_PERSON_MS = 15 * 60_000
 const TURNS = 40
-const ACTIONS_PER_TURN = 8
 /** A finished session stays readable this long, so the screen can show how it ended. */
 const KEEP_MS = 10 * 60_000
 
@@ -39,8 +44,12 @@ export type LiveOptions = {
   save?: (snapshot: LiveSnapshot) => Promise<void>
   /** Called once when the page confirms the application was received. */
   onSent?: (host: string) => Promise<void>
+  /** An answer of the person's that a field took, to use again in other applications. */
+  onAnswer?: (question: string, answer: string) => Promise<void>
   resolve?: Resolver
   allowHttp?: boolean
+  /** The language the browser asks sites for. */
+  locale?: string
 }
 export type Frame = { data: string; width: number; height: number }
 /** Where Naruvi is about to act, as fractions of the page's view. */
@@ -55,7 +64,9 @@ export type LiveInput =
 export type Approval = { id: number; element: number; label: string; rows: { label: string; value: string }[] }
 export type LiveSnapshot = {
   id: string; state: LiveState; problem: LiveProblem | null; url: string; hosts: string[]; refused: string[]; locked: boolean
-  steps: LiveStep[]; approval: Approval | null; question: string | null; choosingFile: boolean; approvals: number; tokens: number; turns: number
+  steps: LiveStep[]; approval: Approval | null; question: string | null
+  /** Answers to pick from, when the question has a few. */
+  choices: string[]; choosingFile: boolean; approvals: number; tokens: number; turns: number
 }
 type Listener = (event: { type: "state"; snapshot: LiveSnapshot } | { type: "frame"; frame: Frame } | { type: "cursor"; cursor: Cursor | null }) => void
 
@@ -63,7 +74,7 @@ const sessions: Map<string, LiveSession> = ((globalThis as { __naruviLive?: Map<
 export const liveSession = (id: string) => sessions.get(id) ?? null
 export const activeSession = () => [...sessions.values()].find((session) => !isFinal(session.state)) ?? null
 /** What `check` in live-script.ts reports about an element just before it is used. */
-type Checked = { role: string; type: string; autocomplete: string; frame?: string; box: { x: number; y: number; width: number; height: number } }
+type Checked = { role: string; type: string; autocomplete: string; placeholder: string; value: string; error: string; checked: boolean; expanded: boolean; frame?: string; box: { x: number; y: number; width: number; height: number } }
 export class LiveBusyError extends Error {}
 
 export class LiveSession {
@@ -95,9 +106,20 @@ export class LiveSession {
   private inputs: Promise<void> = Promise.resolve()
   private held = false
   private navigations = 0
-  private inFlight = new Set<unknown>()
+  private inFlight = new Map<unknown, number>()
   private lastTraffic = 0
+  /** Empty after "not yet": the screen asks what should change. */
   private question: string | null = null
+  private choices: string[] = []
+  private askedAbout = ""
+  /** Fields the person was asked about, and whether they want their latest answer kept. */
+  private askedFields = new Set<string>()
+  private remember = false
+  /** Lists seen once in a drop-down that hides them again, by its label. */
+  private lists = new Map<string, string[]>()
+  /** The same steps on the same page, counted: three times is going in circles. */
+  private repeats = new Map<string, number>()
+  private nudges = 0
   private chooser: FileChooser | null = null
   /** The page the person handed back on: a solved CAPTCHA or a sign-in box still showing there is theirs, not a new problem. */
   private handedBackOn = ""
@@ -131,8 +153,8 @@ export class LiveSession {
 
   snapshot(): LiveSnapshot {
     return {
-      id: this.options.id, state: this.state, problem: this.problem, url: this.url, hosts: [...this.hosts], refused: [...(this.guard?.refused ?? [])].filter((host) => this.asked.has(host) && !this.permitted(host)).slice(0, 12),
-      locked: this.locked, steps: this.steps.slice(-80), approval: this.approval, question: this.question, choosingFile: Boolean(this.chooser), approvals: this.approvals, tokens: this.tokens, turns: this.turns,
+      id: this.options.id, state: this.state, problem: this.problem, url: this.url, hosts: [...this.hosts], refused: [...(this.guard?.refused ?? [])].filter((host) => this.asked.has(host) && !this.permitted(host) && !isTracker(host)).slice(0, 12),
+      locked: this.locked, steps: this.steps.slice(-80), approval: this.approval, question: this.question, choices: this.choices, choosingFile: Boolean(this.chooser), approvals: this.approvals, tokens: this.tokens, turns: this.turns,
     }
   }
 
@@ -154,16 +176,26 @@ export class LiveSession {
     if (!["paused", "you", "question"].includes(this.state)) return
     if (this.problem === "long") this.budget = this.turns + 20
     if (this.state === "you") this.history.push("The person used the page themselves. Read it again before doing anything.")
-    if (this.state === "question") this.history.push("The person skipped your question: leave that part empty.")
+    if (this.state === "question") this.history.push(this.question ? `The person skipped your question ${JSON.stringify(this.question)}: leave that part empty and don't ask again.` : "The person didn't say what to change. Don't send unless they ask.")
     if (this.state === "you") this.handedBackOn = this.page?.url() ?? ""
     this.question = null
     this.problem = null
+    this.repeats.clear()
+    this.nudges = 0
     void this.release()
     this.set("working")
   }
-  answer(text: string) {
+  answer(text: string, remember = true) {
     if (this.state !== "question") return
-    this.said.push(`You asked: ${JSON.stringify(this.question)}. The person answered: ${JSON.stringify(text.slice(0, 2000))}`)
+    this.remember = remember
+    if (this.question && this.askedAbout) this.askedFields.add(this.askedAbout)
+    const answer = JSON.stringify(text.slice(0, 2000))
+    if (this.question) this.said.push(`You asked${this.askedAbout ? ` for the field ${JSON.stringify(this.askedAbout)}` : ""}: ${JSON.stringify(this.question)}. The person answered: ${answer}`)
+    else {
+      this.said.push(`The person held back the send button and said: ${answer}`)
+      this.history.push("Do what the person said about the page, then click the send button again: they will be shown the page once more.")
+    }
+    this.repeats.clear()
     this.step("you", "answer", text.slice(0, 2000))
     this.question = null
     this.set("working")
@@ -229,7 +261,7 @@ export class LiveSession {
       return (this.options.resolve ?? resolvePublicAddress)(url)
     })
     this.browser = await launchGuarded(this.guard.url)
-    this.context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: "block", acceptDownloads: false, permissions: [], locale: "en-US" })
+    this.context = await this.browser.newContext({ viewport: VIEWPORT, serviceWorkers: "block", acceptDownloads: false, permissions: [], locale: this.options.locale ?? "en-US" })
     await this.context.routeWebSocket("**/*", (socket) => socket.close())
     await this.context.route("**/*", async (route) => {
       const request = route.request()
@@ -248,8 +280,13 @@ export class LiveSession {
     const page = this.page = await this.context.newPage()
     page.on("dialog", (dialog) => { void dialog.dismiss().catch(() => {}) })
     page.on("framenavigated", (frame) => { if (frame === page.mainFrame()) { this.filled = false; this.url = page.url(); this.navigations += 1; this.point(null) } })
-    page.on("request", (request) => { this.inFlight.add(request); this.lastTraffic = Date.now() })
-    const over = (request: unknown) => { this.inFlight.delete(request); this.lastTraffic = Date.now() }
+    // Only what can still change the page: statistics, pictures and pings never hold Naruvi up.
+    page.on("request", (request) => {
+      if (!/^(document|script|stylesheet|xhr|fetch)$/.test(request.resourceType()) || isTracker(URL.canParse(request.url()) ? new URL(request.url()).host : "")) return
+      this.inFlight.set(request, Date.now())
+      this.lastTraffic = Date.now()
+    })
+    const over = (request: unknown) => { if (this.inFlight.delete(request)) this.lastTraffic = Date.now() }
     page.on("requestfinished", over)
     page.on("requestfailed", over)
     page.on("filechooser", (chooser) => { if (this.state === "you") { this.chooser = chooser; this.emitState() } })
@@ -291,12 +328,14 @@ export class LiveSession {
     const current = this.page ? new URL(this.page.url()).host : ""
     this.site = siteOf(current)
     this.hosts.add(current)
+    // The company's other address (example.io next to example.com), if the page was already using it before anything was filled in.
+    if (!this.locked) for (const host of this.asked) if (sameCompany(host, current)) this.hosts.add(host)
     this.locked = true
-    this.guard?.lock([...this.hosts, ...CAPTCHA_HOSTS], (host) => siteOf(host) === this.site)
+    this.guard?.lock([...this.hosts, ...CAPTCHA_HOSTS, ...ADDRESS_HOSTS], (host) => siteOf(host) === this.site)
   }
 
   private permitted(host: string) {
-    return !this.locked || this.hosts.has(host) || CAPTCHA_HOSTS.includes(host) || siteOf(host) === this.site
+    return !this.locked || this.hosts.has(host) || CAPTCHA_HOSTS.includes(host) || ADDRESS_HOSTS.includes(host) || siteOf(host) === this.site
   }
 
   private async evaluate<T>(expression: string): Promise<T> {
@@ -307,22 +346,44 @@ export class LiveSession {
     return result.value as T
   }
 
+  /** Nothing the page asked for is still on its way. */
+  private quiet(ms = 400) {
+    const now = Date.now()
+    return now - this.lastTraffic >= ms && ![...this.inFlight.values()].some((since) => now - since < STALE_MS)
+  }
+
+  /** Reads the page once it has stopped changing: nothing loading, no spinner, and the same content for a moment. */
   private async look(): Promise<PageView | null> {
     this.view = null
-    // A page still loading reads as half a form: wait a little, then read until two readings agree.
-    await this.page!.waitForLoadState("domcontentloaded", { timeout: 10_000 }).catch(() => {})
+    const start = Date.now()
+    await this.page!.waitForLoadState("domcontentloaded", { timeout: SETTLE_MS }).catch(() => {})
     let previous = ""
-    for (let turn = 0; turn < 6; turn += 1) {
+    let since = Date.now()
+    while (Date.now() - start < SETTLE_MS) {
       const view = pageView.safeParse(await this.evaluate(SNAPSHOT).catch(() => null))
       if (view.success) {
         this.view = view.data
-        const now = JSON.stringify(view.data.elements.map((item) => [item.role, item.label]))
-        if (now === previous && view.data.elements.length) break
-        previous = now
+        const now = fingerprint(view.data)
+        if (now !== previous) { previous = now; since = Date.now() }
+        const still = Date.now() - since
+        // A spinner that never leaves, or a page with nothing to use, is read as it is after a while.
+        if (this.quiet() && still >= (view.data.elements.length ? view.data.busy ? 3_000 : 500 : 2_500)) break
       }
-      await this.page!.waitForTimeout(400)
+      await this.page!.waitForTimeout(250)
+    }
+    if (this.view) for (const item of this.view.elements) {
+      if (item.role !== "combobox") continue
+      if (item.options?.length) this.lists.set(item.label, item.options)
+      else if (!item.editable && this.lists.has(item.label)) item.options = this.lists.get(item.label)
     }
     return this.view
+  }
+
+  /** After a step: gives the page time to react, and to fetch what the step asked for. */
+  private async breathe(ms = this.listeners.size ? BREATH_MS : 80) {
+    await this.page?.waitForTimeout(ms)
+    const start = Date.now()
+    while (!this.quiet(150) && Date.now() - start < 4_000) await this.page?.waitForTimeout(80)
   }
 
   // ---------- the agent ----------
@@ -357,11 +418,18 @@ export class LiveSession {
         // A model that only waits or scrolls turn after turn is stuck: ask the person instead of spending turns.
         this.idle = reply.actions.every((action) => action.do === "wait" || action.do === "scroll") ? this.idle + 1 : 0
         if (this.idle >= 4) { this.idle = 0; this.problem = "stuck"; this.set("paused"); continue }
-        if (reply.note) this.step("naruvi", "note", reply.note)
+        const again = `${fingerprint(view)}${JSON.stringify(reply.actions)}`
+        const times = (this.repeats.get(again) ?? 0) + 1
+        this.repeats.set(again, times)
+        if (times >= 3 && !this.idle) { this.repeats.clear(); this.problem = "stuck"; this.set("paused"); continue }
+        if (times === 2) this.history.push("You already did exactly this on exactly this page and nothing changed. Do something different.")
+        if (reply.note) this.step("naruvi", "note", reply.note.slice(0, 300))
         await this.act(reply.actions.slice(0, ACTIONS_PER_TURN), view)
       }
     } catch (error) {
-      if (!isFinal(this.state)) await this.end(this.approvals ? "unclear" : "failed", "unreachable")
+      // Stopped by the person in the middle of a step: nothing went wrong.
+      if (isFinal(this.state)) return
+      await this.end(this.approvals ? "unclear" : "failed", "unreachable")
       console.error("[naruvi] live application:", error instanceof Error ? error.message : error)
     }
   }
@@ -375,19 +443,36 @@ export class LiveSession {
       const item = "element" in action ? view.elements.find((candidate) => candidate.id === action.element) : undefined
       const name = item ? JSON.stringify(item.label.slice(0, 80)) : ""
       if (verdict.verdict === "refuse") {
-        this.history.push(`${summary(action, name)}: refused. ${REFUSED[verdict.reason]}`)
+        this.history.push(`${summary(action, name)}: refused. ${REFUSED[verdict.reason]}${verdict.detail ? ` ${verdict.detail}` : ""}`)
         if (verdict.reason === "secret" || verdict.reason === "personal") this.step("system", `left_${verdict.reason}`, item?.label ?? "")
         continue
       }
-      if (verdict.verdict === "ask") { this.question = verdict.question; this.step("naruvi", "question", verdict.question); this.set("question"); return }
+      if (verdict.verdict === "ask") {
+        this.question = verdict.question
+        this.askedAbout = item?.label.slice(0, 80) ?? ""
+        const listed = item ? await this.optionsOf(item) : []
+        // The field's own answers when it has a few, otherwise what the model proposes.
+        this.choices = listed.length && listed.length <= 8 ? listed : action.do === "ask" ? (action.choices ?? []).slice(0, 8) : []
+        if (this.state !== "working") return
+        this.step("naruvi", "question", verdict.question); this.set("question")
+        return
+      }
       if (verdict.verdict === "finished" && this.approvals && await this.confirmed()) return
+      // Ready isn't sent: the last button is still there, and clicking it only brings the page before the person.
+      if (verdict.verdict === "finished" && this.filled && waitingToSend(view)) {
+        if ((this.nudges += 1) <= 2) { this.history.push("Not finished: nothing has been sent, and the button that sends or continues is still on the page. Click it. Naruvi shows the person the page and waits for their yes before anything leaves."); return }
+        this.problem = "unsent"
+        this.set("paused")
+        return
+      }
       if (verdict.verdict === "finished") { this.step("naruvi", "finished", verdict.summary); await this.end(this.approvals ? "unclear" : "stopped", this.approvals ? null : "none_sent"); return }
       if (verdict.verdict === "approve") {
         if (item) await this.aim(item.id)
-        if (!(await this.askApproval(action.do === "click" ? action.element : 0, item?.label ?? ""))) { this.history.push(`${summary(action, name)}: the person said not yet. Don't try to send again unless they ask.`); return }
+        if (!(await this.askApproval(action.do === "click" ? action.element : 0, item?.label ?? ""))) { this.history.push(`${summary(action, name)}: the person said not yet.`); return }
         const before = { writes: this.writes, navigations: this.navigations }
         if (!(await this.perform(action, view))) return
         this.approvals += 1
+        this.nudges = 0
         this.emitState()
         await this.afterSending(before)
         return
@@ -419,38 +504,168 @@ export class LiveSession {
       }
     }
     const target = item ? page.locator(`[data-naruvi-el="${item.id}"]`) : null
-    const fills = ["type", "choose", "check", "upload"].includes(action.do)
+    const fills = ["type", "choose", "check", "upload"].includes(action.do) || (action.do === "click" && ["option", "checkbox", "radio"].includes(item?.role ?? ""))
     if (fills && !this.locked) this.lock()
     try {
       switch (action.do) {
         case "type":
+          if (item!.role === "combobox") return await this.pick(action, item!, action.text)
           if (await target!.evaluate((element) => (element as HTMLElement).isContentEditable)) { await target!.click({ timeout: 5_000 }); await page.keyboard.insertText(action.text) }
-          else await target!.fill(action.text, { timeout: 5_000 })
-          if (item!.role === "combobox") await page.waitForTimeout(700)
+          else {
+            const fit = fitText(item!, action.text)
+            let text = "problem" in fit ? action.text : fit.text
+            const isDate = !item!.kind && /^\d{4}-\d{2}-\d{2}$/.test(text.trim())
+            if (isDate) {
+              // Many date boxes only say how they want a date once they are focused.
+              await target!.focus({ timeout: 3_000 })
+              await page.waitForTimeout(150)
+              const shown = await this.evaluate<Checked | null>(check(item!.id, false)).catch(() => null)
+              text = dateFor(`${shown?.placeholder ?? ""} ${item!.hint ?? ""} ${item!.label}`, text) ?? text
+            }
+            await target!.fill(text, { timeout: 5_000 })
+            // Leaves the box, so that its calendar closes and doesn't cover what comes next.
+            if (isDate) await target!.blur({ timeout: 1_000 }).catch(() => {})
+          }
           break
-        case "choose": await target!.selectOption({ label: action.option }, { timeout: 5_000 }); break
-        case "check":
-          if (item!.checked !== action.checked) await target!.click({ timeout: 5_000 })
+        case "choose": {
+          if (item!.role === "combobox") return await this.pick(action, item!, action.option)
+          const at = pickOption(item!.options ?? [], action.option)
+          await target!.selectOption({ label: item!.options![at!] }, { timeout: 5_000 })
           break
+        }
+        case "check": await this.tick(item!.id, action.checked); break
         case "upload": await target!.setInputFiles(this.options.files[action.file]!, { timeout: 5_000 }); break
-        case "click": await target!.click({ timeout: 5_000 }); break
+        case "click":
+          if (item!.role === "checkbox" || item!.role === "radio") { await this.tick(item!.id, item!.role === "radio" || !item!.checked); break }
+          // Already open: another click would only close it.
+          if (item!.role === "combobox" && item!.expanded) { this.history.push(`${summary(action, name)}: its list is already open. Use choose with one of its options.`); return false }
+          await target!.click({ timeout: 5_000 })
+          break
         case "press": await page.keyboard.press(action.key); break
         case "scroll": await page.mouse.wheel(0, action.direction === "down" ? 700 : -700); break
         case "wait": await page.waitForTimeout(1500); break
       }
     } catch {
-      this.history.push(`${summary(action, name)}: didn't work on this page.`)
+      this.history.push(`${summary(action, name)}: didn't work on this page. Try another way, or leave it and tell the person in the note.`)
+      this.step("naruvi", "failed", item?.label ?? action.do)
       return action.do === "click" ? true : false
     }
     if (fills) this.filled = true
-    this.step("naruvi", action.do, describeAction(action, item?.label ?? ""))
-    this.history.push(`${summary(action, name)}: done.`)
-    if (action.do === "click" || action.do === "press" || item?.role === "combobox") {
-      await page.waitForLoadState("domcontentloaded", { timeout: 8_000 }).catch(() => {})
-      await page.waitForTimeout(600)
+    await this.breathe()
+    const after = item && fills ? await this.evaluate<Checked | null>(check(item.id, false)).catch(() => null) : null
+    this.step("naruvi", action.do, describeAction(action, item?.label ?? "", action.do === "type" ? after?.value : undefined))
+    const holds = after && (action.do === "type" || action.do === "choose") ? ` It now holds ${shorten(after.value)}.` : ""
+    this.history.push(`${summary(action, name)}: done.${holds}${after?.error ? ` The page says it is wrong: ${JSON.stringify(after.error)}` : ""}`)
+    if (item && after && !after.error) await this.keep(action, item, item.role === "select" && action.do === "choose" ? action.option : after.value)
+    // The next turn starts with a look that waits for whatever this set off.
+    return action.do === "click" || action.do === "press"
+  }
+
+  /** What a field offers. A drop-down that hides its list is opened for a look and closed again. */
+  private async optionsOf(item: PageView["elements"][number]): Promise<string[]> {
+    if (item.options?.length || item.role !== "combobox" || item.editable) return item.options ?? []
+    const target = this.page!.locator(`[data-naruvi-el="${item.id}"]`)
+    const read = () => this.evaluate<string[]>(openOptions(item.id)).catch(() => [])
+    await this.aim(item.id)
+    await target.click({ timeout: 2_000 }).catch(() => {})
+    let options: string[] = []
+    for (let turn = 0; turn < 8 && !options.length; turn += 1) { await this.page!.waitForTimeout(200); options = await read() }
+    if (options.length) {
+      this.lists.set(item.label, options)
+      await target.click({ timeout: 2_000 }).catch(() => {})
+    }
+    return options
+  }
+
+  /** Keeps what a field took when it came from the person: the finished answer, not their shorthand. */
+  private async keep(action: BrowseAction, item: PageView["elements"][number], value: string) {
+    if (!this.remember || !this.options.onAnswer || (action.do !== "type" && action.do !== "choose")) return
+    if (action.from !== "said" && !this.askedFields.has(item.label.slice(0, 80))) return
+    if (!worthKeeping(item, value)) return
+    const kept = await this.options.onAnswer(item.label, value.trim()).then(() => true, () => false)
+    if (kept) this.step("system", "remembered", `${item.label}: ${value.trim()}`)
+  }
+
+  /** Ticks or unticks, and makes sure it took: styled boxes hide the real one under a drawn one that swallows the click. */
+  private async tick(id: number, wanted: boolean) {
+    const read = async () => (await this.evaluate<Checked | null>(check(id, false)).catch(() => null))?.checked
+    const target = this.page!.locator(`[data-naruvi-el="${id}"]`)
+    if ((await read()) === wanted) return
+    await target.click({ timeout: 1_200 }).catch(() => {})
+    await this.page!.waitForTimeout(80)
+    if ((await read()) === wanted) return
+    await target.evaluate((element) => (element as HTMLElement).click(), undefined, { timeout: 2_000 })
+    await this.page!.waitForTimeout(80)
+    if ((await read()) !== wanted) throw new Error("It didn't stay ticked.")
+  }
+
+  /**
+   * Answers a drop-down the page builds itself: opens it, searches in it when it takes typing, clicks the
+   * matching option and checks that it took. When nothing matches, the model gets the list and picks from it.
+   */
+  private async pick(action: BrowseAction, item: PageView["elements"][number], wanted: string): Promise<boolean> {
+    const page = this.page!
+    const name = JSON.stringify(item.label.slice(0, 80))
+    const target = page.locator(`[data-naruvi-el="${item.id}"]`)
+    const read = () => this.evaluate<string[]>(openOptions(item.id)).catch(() => [])
+    /** The list once it has stopped changing. */
+    const settled = async (ms: number) => {
+      const start = Date.now()
+      let last = "", options: string[] = []
+      while (Date.now() - start < ms) {
+        await page.waitForTimeout(250)
+        options = await read()
+        const now = JSON.stringify(options)
+        if (options.length && now === last && this.quiet(250)) break
+        last = now
+      }
+      return options
+    }
+    this.filled = true
+    let options = item.expanded ? await read() : []
+    if (!options.length) { await target.click({ timeout: 3_000 }); options = await settled(item.editable ? 700 : 3_000) }
+    let at = pickOption(options, wanted)
+    if (at === null && item.editable) {
+      const short = wanted.split(/[,(]/)[0].trim()
+      for (const query of new Set([wanted, short].map((text) => text.slice(0, 80)))) {
+        await target.fill("", { timeout: 3_000 })
+        await target.pressSequentially(query, { delay: 35, timeout: 8_000 })
+        await page.waitForTimeout(350)
+        options = await settled(4_000)
+        at = pickOption(options, wanted)
+        if (options.length) break
+      }
+    }
+    if (at === null) {
+      await this.breathe()
+      if (options.length) {
+        this.lists.set(item.label, options)
+        this.history.push(`${summary(action, name)}: not in its list, so nothing is chosen yet. It offers ${JSON.stringify(options.slice(0, 30))}. Choose the one that means what the candidate said, or ask them if none does.`)
+      } else {
+        const now = await this.evaluate<Checked | null>(check(item.id, false)).catch(() => null)
+        if (!item.editable) throw new Error("The list didn't open.")
+        this.step("naruvi", "type", `${item.label}: ${now?.value ?? wanted}`)
+        this.history.push(`${summary(action, name)}: typed, and no suggestions came up. It now holds ${JSON.stringify((now?.value ?? "").slice(0, 120))}.`)
+      }
       return true
     }
-    return false
+    // The page may have moved the mark since the list was read.
+    if (await this.evaluate<string | null>(pickedOption(at)) !== options[at]) throw new Error("The list changed.")
+    const option = page.locator(`[data-naruvi-pick="${at}"]`)
+    await option.click({ timeout: 2_000 }).catch(() => option.evaluate((element) => (element as HTMLElement).click(), undefined, { timeout: 2_000 }))
+    await this.breathe()
+    const now = await this.evaluate<Checked | null>(check(item.id, false)).catch(() => null)
+    const took = now ? pickOption([now.value], options[at]) !== null || !now.expanded && now.value !== "" && now.value !== wanted : true
+    if (!took && now?.value !== options[at]) {
+      this.step("naruvi", "failed", item.label)
+      this.history.push(`choose ${name}: clicked ${JSON.stringify(options[at])}, but it holds ${JSON.stringify(now?.value.slice(0, 120) ?? "")}. Check it.`)
+      return true
+    }
+    this.step("naruvi", "choose", `${item.label}: ${options[at]}`)
+    this.history.push(`choose ${name}: done. It now holds ${JSON.stringify((now?.value || options[at]).slice(0, 120))}.${now?.error ? ` The page says it is wrong: ${JSON.stringify(now.error)}` : ""}`)
+    if (!now?.error) await this.keep(action, item, options[at])
+    // Choosing often shows or hides other questions: look again.
+    return true
   }
 
   /** Tells the preview where Naruvi is about to act, and gives its cursor time to get there. */
@@ -478,8 +693,11 @@ export class LiveSession {
     const approved = await new Promise<boolean>((done) => { this.decision = done })
     this.approval = null
     this.step("you", approved ? "approved" : "declined", label)
-    // Declined: Naruvi carries on with the rest, without sending. Taken over: the person has it.
-    if (this.state === "approval") this.set("working")
+    // Declined: Naruvi asks what to change. Taken over: the person has it.
+    if (this.state === "approval") {
+      if (approved) this.set("working")
+      else { this.question = ""; this.choices = []; this.askedAbout = ""; this.set("question") }
+    }
     return approved
   }
 
@@ -497,7 +715,7 @@ export class LiveSession {
     const start = Date.now()
     while (Date.now() - start < 8_000 && !isFinal(this.state)) {
       if (await this.confirmed()) return
-      const quiet = this.inFlight.size === 0 && Date.now() - this.lastTraffic > 700
+      const quiet = this.quiet(700)
       const next = this.navigations > before.navigations
       if (quiet && (next || this.writes > before.writes || Date.now() - start > 2_500)) return
       // A new page that never goes quiet (analytics, polling) is still a new page.
@@ -575,14 +793,17 @@ export class LiveSession {
   lastFrame() { return this.frame }
 }
 
+/** What a person would notice changing. */
+const fingerprint = (view: PageView) => JSON.stringify([view.url, view.text.length, view.elements.map((item) => [item.role, item.label, item.value, item.checked, item.expanded, item.disabled, item.options?.length])])
+
 function summary(action: BrowseAction, name: string) {
   return `${action.do}${name ? ` ${name}` : ""}`
 }
 
 /** The log line for the person. Typed text is shown in full: it is theirs and they should see it. */
-function describeAction(action: BrowseAction, label: string) {
+function describeAction(action: BrowseAction, label: string, holds?: string) {
   switch (action.do) {
-    case "type": return `${label}: ${action.text}`
+    case "type": return `${label}: ${holds || action.text}`
     case "choose": return `${label}: ${action.option}`
     case "check": return `${label}: ${action.checked ? "✓" : "✗"}`
     case "upload": return `${label}: ${action.file}`

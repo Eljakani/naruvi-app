@@ -340,13 +340,14 @@ open the form (guarded browser) ─▶ read fields (isolated world) ─▶ match
 ### Live applications (`live.ts`, `live-service.ts`, `src/lib/browse.ts`)
 
 ```
-start ─▶ guarded Chromium + CDP screencast ─▶ look: numbered visible elements + text (two equal reads)
+start ─▶ guarded Chromium + CDP screencast ─▶ look: numbered visible elements + text, once nothing is loading or changing
   ─▶ model: { note, actions } ─▶ judge each (browse.ts) ─▶ re-find the element ─▶ act
   ─▶ first fill locks the site ─▶ a click that sends ─▶ wait for the person ─▶ confirmed? sent
 person: watch · pause · take over (clicks/keys forwarded) · hand back · answer · allow a site · stop
 ```
 
 - One `LiveSession` per process, kept in `globalThis`; the screen follows it over server-sent events (`/api/apply/live/[id]/events`) and controls it with `POST /api/apply/live/[id]`. Pictures are drawn on a canvas, newest first, and the person's input goes one ordered batch at a time. `live_applies` keeps state, steps and the last picture, so a restart shows as interrupted.
+- A drop-down is one element whatever it is built from (`live-script.ts`); `choose` opens it, searches, clicks the matching option and reads back what it holds. `fitText` and `dateFor` turn an answer into what the box takes or refuse it with the reason, which goes back to the model.
 - The model is a planner only; `judge` decides what runs. Tests use scripted models, one of them hostile (`npm run test:live`). `NARUVI_LIVE_DEMO=1 npm run dev` swaps in a local practice site and a script.
 
 ## 20. Insights (`src/lib/outcomes.ts`)

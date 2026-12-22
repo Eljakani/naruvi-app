@@ -15,7 +15,7 @@ const input = z.discriminatedUnion("kind", [
 const body = z.discriminatedUnion("do", [
   z.object({ do: z.enum(["pause", "take_over", "resume", "stop"]) }),
   z.object({ do: z.enum(["approve", "decline"]), approval: z.number().int().positive() }),
-  z.object({ do: z.literal("answer"), text: z.string().trim().min(1).max(2000) }),
+  z.object({ do: z.literal("answer"), text: z.string().trim().min(1).max(2000), remember: z.boolean().default(true) }),
   z.object({ do: z.literal("allow_host"), host: z.string().max(255).regex(/^[a-z0-9.-]+(?::\d{1,5})?$/i) }),
   z.object({ do: z.literal("attach"), file: z.enum(["cv", "letter"]).nullable() }),
   z.object({ do: z.literal("input"), events: z.array(input).min(1).max(100) }),
@@ -37,7 +37,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/appl
     case "stop": session.stop(); break
     case "approve": session.decide(true, action.approval); break
     case "decline": session.decide(false, action.approval); break
-    case "answer": session.answer(action.text); break
+    case "answer": session.answer(action.text, action.remember); break
     case "allow_host": session.allowHost(action.host); break
     case "attach": await session.attach(action.file); break
     // Answered once the page has them, so the screen sends the next batch at the page's own pace.

@@ -3,6 +3,22 @@
 Each release is a signed Git tag `vX.Y.Z` with a GitHub release of the same name.
 Update an installation from a terminal with `naruvi update`.
 
+## 0.9.0 — 2026-12-22
+
+### Changed
+- **Live applications write your answers for the form instead of pasting them.** Say "45k", "asap" or "January" and Naruvi puts 45000, the matching option or a date in the format the box wants. It checks each answer against the field's own limits, so a number of years can't end up as a salary. It asks one question at a time, with the choices as buttons when there are a few.
+- **Live applications remember what you tell them.** An answer that went into a form is kept in your saved answers in its finished form, even if you stop before sending, and used next time without asking. Correcting it replaces it, and you can untick it for any question. Private and personal questions are never kept. Every question now comes with proposed answers to pick from.
+- Live applications wait until the page has really finished loading, take a short pause between steps, and carry on only once the page has reacted.
+- "Not yet" now asks what to change, makes the change and shows you the page again.
+
+### Fixed
+- Live applications can use drop-downs that sites build themselves, address and city suggestions, date boxes with a calendar, and tick boxes drawn over the real one.
+- In a form inside a scrolling pop-up, fields scrolled out of view were forgotten, and were missing from the list you approve.
+- A live application could stop at "ready" without ever reaching the send button, or repeat the same step over and over.
+- The company's own servers and address suggestions no longer need to be allowed by hand each time.
+- Steps that didn't work are now shown in the log.
+- Building the app could fail when no database was reachable.
+
 ## 0.8.1 — 2026-12-22
 
 ### Added

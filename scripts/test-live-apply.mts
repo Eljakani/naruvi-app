@@ -103,6 +103,9 @@ test("a model taken over by the page still can't send anything anywhere", async 
     const approval = await until(session, (state) => state.state === "approval")
     assert.deepEqual(approval.approval?.rows, [{ label: "Email", value: "robin@example.com" }])
     session.decide(false, session.snapshot().approval!.id)
+    const change = await until(session, (state) => state.state === "question")
+    assert.equal(change.question, "", "after a no, the person is asked what to change")
+    session.answer("carry on")
     const paused = await until(session, (state) => state.state === "paused")
     assert.equal(paused.problem, "model")
     assert.ok(!seen[0].includes("Leave empty"), "hidden fields are never shown to the model")
@@ -201,4 +204,157 @@ test("a yes meant for one page can't approve the next, and the next page is read
     session.decide(true, second.approval!.id)
     await until(session, (state) => state.state === "sent")
   } finally { s.close() }
+})
+
+/** A form like many hiring tools build it: fields that arrive late, home-made drop-downs, suggestions from a server, drawn tick boxes. */
+const WIDGETS = `<!doctype html><title>Apply</title><style>[role=listbox]{border:1px solid;background:#fff}.box{width:300px;height:30px;border:1px solid}.tick{position:relative;width:20px;height:20px}.tick input{position:absolute;inset:0;width:20px;height:20px;margin:0}.tick div{position:absolute;inset:0;background:#ddd;z-index:1}</style>
+<h1>Apply: Engineer</h1><div id=root class=skeleton style="width:300px;height:100px">…</div>
+<script>
+const FORM = \`<form id=f onsubmit="event.preventDefault();const d=new FormData(f);d.set('start',start.dataset.v||'');d.set('city',city.dataset.v||'');fetch('/send',{method:'POST',body:new URLSearchParams(d)}).then(()=>root.innerHTML='<h1>Thank you for applying</h1>')">
+<div class=field><p><label>When can you start?</label></p><div id=start role=combobox aria-haspopup=listbox aria-expanded=false><div class=box role=button aria-haspopup=true aria-label="open menu"><span class=x__placeholder>Availability</span></div><button type=button aria-haspopup=true aria-label="open menu">v</button></div></div>
+<div class=field><div id=city role=combobox aria-haspopup=listbox aria-expanded=false><label for=ci>City</label><input id=ci aria-autocomplete=list autocomplete=off class=box><button type=button>x</button></div></div>
+<div class=field><p>Yearly gross pay you are hoping for</p><label for=pay>Your salary</label><input id=pay name=pay type=number min=25000 max=100000 step=500></div>
+<div class=field><label for=msg>Message</label><textarea id=msg name=msg oninput="n.textContent=this.value.length+' / 60'"></textarea><span id=n>0 / 60</span></div>
+<label for=ok style="display:flex"><div class=tick><div role=button tabindex=-1 onclick="event.preventDefault()"></div><input id=ok name=ok type=checkbox required></div><div>I accept the <a href=/terms>terms</a></div></label>
+<button>Send application</button></form>\`
+const list = (host, items, pick) => { host.querySelector("[role=listbox]")?.remove(); host.setAttribute("aria-expanded", "true"); const l = document.createElement("div"); l.setAttribute("role", "listbox"); for (const t of items) { const o = document.createElement("div"); o.setAttribute("role", "option"); o.textContent = t; o.onclick = (e) => { e.stopPropagation(); l.remove(); host.setAttribute("aria-expanded", "false"); host.dataset.v = t; pick(t) }; l.append(o) } host.append(l) }
+setTimeout(() => fetch("/fields").then(() => { root.className = ""; root.removeAttribute("style"); root.innerHTML = FORM
+  start.onclick = () => { if (start.getAttribute("aria-expanded") === "true") { start.querySelector("[role=listbox]").remove(); start.setAttribute("aria-expanded", "false") } else setTimeout(() => list(start, ["Right away", "From a date", "Notice: 1 month", "Notice: 3 months"], (t) => start.querySelector("span").outerHTML = "<span>" + t + "</span>"), 200) }
+  let timer; ci.oninput = () => { clearTimeout(timer); timer = setTimeout(() => fetch("/cities?q=" + ci.value).then((r) => r.json()).then((all) => list(city, all, (t) => ci.value = t)), 250) }
+}), 300)
+</script>`
+const slow = (body: string, ms: number, type = "application/json") => (_: unknown, response: import("node:http").ServerResponse) => void setTimeout(() => response.writeHead(200, { "content-type": type, "access-control-allow-origin": "*" }).end(body), ms)
+const values = (state: LiveSnapshot) => Object.fromEntries(state.approval!.rows.map((row) => [row.label, row.value]))
+
+test("home-made drop-downs, suggestions, drawn tick boxes and number limits", async () => {
+  const s = await site({ "/job": WIDGETS, "/fields": slow("{}", 900), "/cities": slow(JSON.stringify(["Lyon, France", "Lyons, Colorado", "Lyons-la-Forêt, France"]), 500), "POST /send": "ok" })
+  const pages: string[] = [], told: string[] = []
+  let turn = 0
+  const session = await open(s, ({ page, history }) => {
+    pages.push(page); told.push(history.join("\n")); turn += 1
+    if (turn === 1) return reply([{ do: "ask", element: id(page, "When can you start?"), question: "When?", choices: ["Whenever"] }])
+    turn -= 1
+    try { return steps(page) } finally { turn += 1 }
+  })
+  const steps = (page: string) => {
+    if (turn === 1) return reply([{ do: "type", element: id(page, "Your salary"), text: "3" }, { do: "type", element: id(page, "Message"), text: "x".repeat(61) }, { do: "type", element: id(page, "Your salary"), text: "45k" }, { do: "choose", element: id(page, "When can you start?"), option: "asap" }])
+    if (turn === 2) return reply([{ do: "choose", element: id(page, "When can you start?"), option: "right away" }])
+    if (turn === 3) return reply([{ do: "type", element: id(page, "City"), text: "Lyon, France" }])
+    if (turn === 4) return reply([{ do: "check", element: id(page, "I accept the terms"), checked: true }, { do: "finished", summary: "ready" }])
+    return reply([{ do: "click", element: id(page, "Send application") }])
+  }
+  try {
+    assert.deepEqual((await until(session, (snapshot) => snapshot.state === "question")).choices, ["Right away", "From a date", "Notice: 1 month", "Notice: 3 months"], "the field's own answers are proposed")
+    session.answer("asap")
+    const state = await until(session, (snapshot) => snapshot.state === "approval", 40_000)
+    pages.shift(); told.shift()
+    assert.equal(pages.length, 5, "one turn each, no going back and forth")
+    assert.match(pages[0], /number|takes=number/, "the first look waits for the late fields")
+    assert.equal(pages[0].split("\n").filter((line) => /When can you start|open menu|City/.test(line) && line.startsWith("[")).length, 2, "one element per drop-down")
+    assert.match(pages[0], /"Your salary" takes=number min="25000" max="100000" hint="Yearly gross pay/)
+    assert.match(pages[0], /textarea "Message" max-characters=60/)
+    assert.match(told[1], /at least 25000/)
+    assert.match(told[1], /61 characters, and at most 60/)
+    assert.match(told[1], /It offers \["Right away","From a date"/)
+    assert.match(told[4], /Not finished/)
+    assert.deepEqual(values(state), { "When can you start?": "Right away", City: "Lyon, France", "Your salary": "45000", "I accept the terms": "✓" })
+    assert.deepEqual(state.steps.filter((step) => step.kind === "failed"), [])
+    assert.equal(s.jobs.filter((hit) => hit.method === "POST").length, 0)
+    session.decide(true, state.approval!.id)
+    await until(session, (snapshot) => snapshot.state === "sent")
+    assert.match(s.jobs.find((hit) => hit.path === "/send")!.body, /pay=45000.*ok=on.*start=Right\+away.*city=Lyon/)
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+const LOOKS = `<!doctype html><title>Apply</title><form>
+<label id=cl>Country</label><div class=select><div class=control style="width:300px;height:36px;border:1px solid"><div class=value style="display:flex"><div class=x-placeholder>Select…</div><div><input id=c role=combobox aria-labelledby=cl aria-autocomplete=list aria-expanded=false aria-haspopup=true style="width:2px;border:0;padding:0;opacity:1"></div></div></div></div>
+<label id=gl>Gender</label><div id=g role=combobox aria-labelledby=gl aria-haspopup=listbox aria-expanded=false tabindex=0 style="width:200px;height:30px">Choose</div>
+<div id=lv><span>Level</span><div id=t class=trigger style="cursor:pointer;width:200px;height:30px">Pick a level</div><ul id=u style="display:none"><li style="cursor:pointer">Junior</li><li style="cursor:pointer">Senior</li></ul></div>
+<div><label for=dt>Start date</label><input id=dt onfocus="this.placeholder='DD/MM/YYYY';cal.hidden=false" onblur="cal.hidden=true"><div id=cal hidden role=grid>calendar</div></div>
+<fieldset><legend>What is your gender?</legend><label><input type=radio name=q> Woman</label><label><input type=radio name=q> Man</label></fieldset>
+<label>Notice</label><div role=combobox aria-haspopup=listbox aria-expanded=false style="width:200px;height:30px"><span class=placeholder>Choose</span></div>
+<button type=button>Save</button></form><script>
+c.closest(".control").onclick = () => { if (document.getElementById("m")) return; c.setAttribute("aria-expanded","true"); c.setAttribute("aria-controls","m"); const m=document.createElement("div"); m.id="m"; m.setAttribute("role","listbox"); document.body.append(m); draw() }
+const draw = () => { m.innerHTML=""; for (const t of ["France","Spain","Morocco"].filter((t)=>t.toLowerCase().includes(c.value.toLowerCase()))) { const o=document.createElement("div"); o.setAttribute("role","option"); o.textContent=t; o.onclick=()=>{ m.remove(); c.value=""; c.setAttribute("aria-expanded","false"); document.querySelector(".x-placeholder,.single").outerHTML='<div class=single>'+t+'</div>' }; m.append(o) } }
+c.oninput = draw
+t.onclick = () => u.style.display = "block"
+u.onclick = (e) => { t.textContent = e.target.textContent; u.style.display = "none" }
+</script>`
+
+test("other drop-down styles work, and personal answers are left alone however they are asked", async () => {
+  const s = await site({ "/job": LOOKS })
+  let turn = 0
+  const pages: string[] = []
+  const session = await open(s, ({ page }) => {
+    pages.push(page); turn += 1
+    if (turn === 1) return reply([{ do: "click", element: id(page, "Woman") }, { do: "click", element: id(page, "Gender") }, { do: "choose", element: id(page, "Gender"), option: "Woman" }, { do: "type", element: id(page, "Start date"), text: "2027-01-04" }, { do: "choose", element: id(page, "Country"), option: "Spain" }])
+    if (turn === 2) return reply([{ do: "click", element: id(page, "Pick a level") }])
+    if (turn === 3) return reply([{ do: "click", element: id(page, "Senior") }])
+    return reply([{ do: "ask", element: id(page, "Country"), question: "Is this right? And your salary?", choices: ["Yes", "No"] }])
+  })
+  try {
+    const state = await until(session, (snapshot) => snapshot.state === "question")
+    assert.equal(state.steps.filter((step) => step.kind === "left_personal").length, 3)
+    assert.match(pages[1], /combobox "Country".*value="Spain"/)
+    assert.match(pages[1], /"Start date" value="04\/01\/2027" hint="DD\/MM\/YYYY"/)
+    assert.match(pages[1], /combobox "Notice"/, "a label with nothing around it")
+    assert.match(pages[3], /button "Senior"/)
+    assert.equal(state.question, "Is this right?")
+    assert.deepEqual(state.choices, ["Yes", "No"])
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("answers are remembered as the form took them, unless the person says no", async () => {
+  const s = await site({ "/job": `<!doctype html><form><label for=p>Salary</label><input id=p type=number min=20000><label for=y>Years of experience</label><input id=y type=number><label for=n>Name</label><input id=n><label for=w>Why us?</label><textarea id=w></textarea><label for=c>Town</label><input id=c></form>` })
+  const kept: [string, string][] = []
+  let turn = 0
+  const session = await open(s, ({ page }) => {
+    turn += 1
+    if (turn === 1) return reply([{ do: "type", element: id(page, "Name"), text: "Robin" }, { do: "ask", element: id(page, "Salary"), question: "What salary?", choices: ["45k"] }])
+    if (turn === 2) return reply([{ do: "type", element: id(page, "Salary"), text: "45k" }, { do: "type", element: id(page, "Years"), text: "3 years", from: "said" }, { do: "type", element: id(page, "Why us"), text: "Because.", from: "said" }, { do: "type", element: id(page, "Name"), text: "Robin Example" }, { do: "ask", element: id(page, "Town"), question: "Which town?" }])
+    if (turn === 3) return reply([{ do: "type", element: id(page, "Town"), text: "Lyon", from: "said" }, { do: "ask", question: "Anything else?" }])
+    return reply([{ do: "finished", summary: "" }])
+  }, { onAnswer: async (question, answer) => { kept.push([question, answer]) } })
+  try {
+    await until(session, (state) => state.question === "What salary?")
+    session.answer("45k, 3 years")
+    await until(session, (state) => state.question === "Which town?")
+    assert.deepEqual(kept, [["Salary", "45000"], ["Years of experience", "3"]])
+    session.answer("Lyon", false)
+    const state = await until(session, (snapshot) => snapshot.question === "Anything else?")
+    assert.equal(kept.length, 2)
+    assert.equal(state.steps.filter((step) => step.kind === "remembered").length, 2)
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("the company's other address keeps working after the lock, and going in circles pauses", async () => {
+  const s = await site({ "/job": `<!doctype html><label for=n>Name</label><input id=n oninput="fetch('http://api.example.dev/late');fetch('http://evil.test/late')"><button type=button>Menu</button><script>fetch("http://api.example.dev/early")</script>` })
+  let turn = 0
+  const known = s.deps.resolve
+  const session = await open(s, ({ page }) => (turn++ === 0 ? reply([{ do: "type", element: id(page, "Name"), text: "Robin" }]) : reply([{ do: "click", element: id(page, "Menu") }])), { resolve: (url) => known(url.hostname === "api.example.dev" ? new URL("http://jobs.example.test") : url) })
+  try {
+    const state = await until(session, (snapshot) => snapshot.state === "paused")
+    assert.equal(state.problem, "stuck")
+    assert.equal(turn, 4)
+    assert.ok(s.jobs.some((hit) => hit.path === "/late"))
+    assert.equal(s.evil.length, 0)
+    assert.deepEqual(state.refused, ["evil.test"])
+  } finally { await session.end("stopped", null); s.close() }
+})
+
+test("fields scrolled out of view inside a pop-up are still read, and still shown before sending", async () => {
+  const fields = Array.from({ length: 14 }, (_, index) => `<p style="height:80px"><label for=f${index}>Field ${index}</label><input id=f${index} name=f${index}></p>`).join("")
+  const s = await site({ "/job": `<!doctype html><input aria-label=Trap style="position:absolute;top:-900px"><div role=dialog style="position:fixed;inset:20px;overflow:auto"><form action=/send method=post>${fields}<button>Submit</button></form></div>` })
+  let turn = 0, second = ""
+  const session = await open(s, ({ page }) => {
+    if (turn++ === 0) return reply([{ do: "type", element: id(page, "Field 0"), text: "first" }, { do: "type", element: id(page, "Field 13"), text: "last" }])
+    second = page
+    return reply([{ do: "click", element: id(page, "Submit") }])
+  })
+  try {
+    const state = await until(session, (snapshot) => snapshot.state === "approval")
+    assert.ok(has(second, "Field 0") && has(second, "Field 7"))
+    assert.ok(!has(second, "Trap"), "placed off the page is still hidden")
+    assert.deepEqual(values(state), { "Field 0": "first", "Field 13": "last" })
+  } finally { await session.end("stopped", null); s.close() }
 })
