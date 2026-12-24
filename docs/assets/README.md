@@ -11,3 +11,9 @@ A refined minimal background for an open source productivity app README banner, 
 The final text uses Geist, as configured in `src/app/[locale]/layout.tsx`. No font file is distributed in these assets.
 
 The updated banner enlarges the lettering and adds a bold outline treatment to the Geist wordmark.
+
+## Screenshots and demos
+
+Everything in `screenshots` and `demos` shows a demo workspace with made-up people and companies. The live application was recorded against the practice site in `src/server/apply/live-demo.ts` (`NARUVI_LIVE_DEMO=1` with `npm run dev`).
+
+Demos are animated WebP at 960 × 600, which is lighter than GIF.

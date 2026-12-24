@@ -7,7 +7,7 @@
 <h3 align="center">A calmer way to find your next role.</h3>
 
 <p align="center">
-  Save opportunities, understand your fit, tailor your documents, and keep every conversation in one place.<br />
+  Save jobs, see how you fit, tailor your CV, and apply on company sites while you watch.<br />
   Self-hosted, AI-first, and grounded in facts you’ve verified.
 </p>
 
@@ -15,6 +15,7 @@
   <a href="https://github.com/Eljakani/naruvi-app/actions/workflows/checks.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/Eljakani/naruvi-app/checks.yml?branch=main&style=flat-square&label=checks&labelColor=2b2b2b" /></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache_2.0-a95832?style=flat-square&labelColor=2b2b2b" /></a>
   <a href="docs/INSTALLATION.md"><img alt="Self-hosted with Docker" src="https://img.shields.io/badge/self--hosted-Docker-a95832?style=flat-square&labelColor=2b2b2b&logo=docker&logoColor=white" /></a>
+  <a href="https://github.com/Eljakani/naruvi-app/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Eljakani/naruvi-app?style=flat-square&label=release&labelColor=2b2b2b&color=a95832" /></a>
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-a95832?style=flat-square&labelColor=2b2b2b&logo=nextdotjs&logoColor=white" />
   <a href="https://github.com/Eljakani/naruvi-app/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/Eljakani/naruvi-app?style=flat-square&labelColor=2b2b2b&color=a95832" /></a>
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-a95832?style=flat-square&labelColor=2b2b2b" /></a>
@@ -24,6 +25,7 @@
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#see-it-in-action">Demos</a> ·
   <a href="#features">Features</a> ·
+  <a href="#apply-with-naruvi">Apply with Naruvi</a> ·
   <a href="docs/SELF-HOSTING.md">Self-hosting guide</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
@@ -41,6 +43,10 @@
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/board-dark.webp" /><img src="docs/assets/screenshots/board-light.webp" alt="Applications board with columns from saved to offer, each card showing its fit score" width="100%" /></picture><p align="center"><sub>Every application on one board, with its fit score</sub></p></td>
     <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/application-dark.webp" /><img src="docs/assets/screenshots/application-light.webp" alt="An application page: progress stepper, next step, and a fit check backed by verified facts" width="100%" /></picture><p align="center"><sub>Progress, next step, and a fit check you can trust</sub></p></td>
   </tr>
+  <tr>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/apply-dark.webp" /><img src="docs/assets/screenshots/apply-light.webp" alt="A live application: the company’s form in a preview, and the answers waiting for approval beside it" width="100%" /></picture><p align="center"><sub>Applying on a company’s site, held until you say yes</sub></p></td>
+    <td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/insights-dark.webp" /><img src="docs/assets/screenshots/insights-light.webp" alt="Insights: applications by week, how far they get, how long replies take, and which channel works best" width="100%" /></picture><p align="center"><sub>What gets you interviews, from your own applications</sub></p></td>
+  </tr>
 </table>
 
 <p align="center"><sub>Screenshots use a demo workspace with made-up people and companies.</sub></p>
@@ -48,47 +54,52 @@
 ## See it in action
 
 <details open>
-<summary><strong>Add a job, check your fit</strong>: Paste a posting. Naruvi reads it, you review and save, and one click compares every requirement with your verified facts.</summary>
+<summary><strong>Apply on a company’s site</strong>: Naruvi fills in the form while you watch, asks what only you know, and waits for your yes before each send.</summary>
 <br />
-<p align="center"><img src="docs/assets/demos/add-job.gif" alt="Add a job, check your fit: Paste a posting. Naruvi reads it, you review and save, and one click compares every requirement with your verified facts." width="100%" /></p>
+<p align="center"><img src="docs/assets/demos/apply.webp" alt="Apply on a company’s site: Naruvi fills in the form while you watch, asks what only you know, and waits for your yes before each send." width="100%" /></p>
 </details>
 
 <details>
-<summary><strong>A reply arrives</strong>: A recruiter writes back. Naruvi links the email to the right application and offers to move it to Interviewing.</summary>
+<summary><strong>Add a job, check your fit</strong>: Paste a posting, review what Naruvi read, and compare every requirement with your verified facts.</summary>
 <br />
-<p align="center"><img src="docs/assets/demos/email.gif" alt="A reply arrives: A recruiter writes back. Naruvi links the email to the right application and offers to move it to Interviewing." width="100%" /></p>
+<p align="center"><img src="docs/assets/demos/add-job.webp" alt="Add a job, check your fit: Paste a posting, review what Naruvi read, and compare every requirement with your verified facts." width="100%" /></p>
 </details>
 
 <details>
-<summary><strong>Tailor your CV</strong>: One click writes a CV for this job from your verified facts, then lets you refine it by asking.</summary>
+<summary><strong>Tailor your CV</strong>: One click writes a CV for this job from your verified facts. Then refine it by asking.</summary>
 <br />
-<p align="center"><img src="docs/assets/demos/cv.gif" alt="Tailor your CV: One click writes a CV for this job from your verified facts, then lets you refine it by asking." width="100%" /></p>
+<p align="center"><img src="docs/assets/demos/cv.webp" alt="Tailor your CV: One click writes a CV for this job from your verified facts. Then refine it by asking." width="100%" /></p>
+</details>
+
+<details>
+<summary><strong>A reply arrives</strong>: Naruvi links a recruiter’s email to the right application and offers to move it to Interviewing.</summary>
+<br />
+<p align="center"><img src="docs/assets/demos/email.webp" alt="A reply arrives: Naruvi links a recruiter’s email to the right application and offers to move it to Interviewing." width="100%" /></p>
 </details>
 
 <details>
 <summary><strong>Keep applications moving</strong>: Drag a card across the board, or mark an application as sent from its page.</summary>
 <br />
-<p align="center"><img src="docs/assets/demos/move-along.gif" alt="Keep applications moving: Drag a card across the board, or mark an application as sent from its page." width="100%" /></p>
+<p align="center"><img src="docs/assets/demos/move-along.webp" alt="Keep applications moving: Drag a card across the board, or mark an application as sent from its page." width="100%" /></p>
 </details>
 
 <details>
 <summary><strong>Ask Naruvi</strong>: Ask about your search in plain words. Naruvi answers from your workspace.</summary>
 <br />
-<p align="center"><img src="docs/assets/demos/ask.gif" alt="Ask Naruvi: Ask about your search in plain words. Naruvi answers from your workspace." width="100%" /></p>
+<p align="center"><img src="docs/assets/demos/ask.webp" alt="Ask Naruvi: Ask about your search in plain words. Naruvi answers from your workspace." width="100%" /></p>
 </details>
 
-<p align="center"><sub>Recorded on a demo workspace with made-up people and companies.</sub></p>
+<p align="center"><sub>Recorded on a demo workspace with made-up people and companies. The application form is a practice site.</sub></p>
 
 ## Why Naruvi
 
-Job searching leaves a trail of tabs, documents, spreadsheets, and emails. Naruvi brings that work together in a workspace **you run yourself**, with an otter companion to help you take the next step.
+Job searching leaves a trail of tabs, documents, spreadsheets and emails. Naruvi brings it together in a workspace **you run yourself**, with an otter companion to help you take the next step.
 
-Start with your experience and verified facts. Save a role, see where your evidence fits, then prepare a CV, cover letter, or email for review. Track the application through interviews and offers without losing the conversation.
-
-- 🧠 **AI-first, you in charge.** Connect your own model. Naruvi analyses every role, researches companies, and drafts documents and emails. You review every draft and decide the next action.
-- 🔎 **Evidence before eloquence.** Drafts are built from facts you’ve verified, and document checks flag claims you can’t back up.
-- 🏠 **Your data, your server.** One PostgreSQL database and your own asset storage. Saved credentials are encrypted at rest.
-- 🔌 **Bring your model.** Native Anthropic support and any OpenAI-compatible endpoint, including local Ollama.
+- 🔎 **Evidence before eloquence.** CVs, letters and answers are built from facts you’ve verified, and checks flag claims you can’t back up.
+- ✋ **You decide.** Naruvi drafts, fills in and suggests. Nothing you apply with is sent without your yes.
+- 🏠 **Your data, your server.** One PostgreSQL database and your own file storage. Saved credentials are encrypted.
+- 🔌 **Bring your model.** Anthropic, any OpenAI-compatible API, or a local model with Ollama.
+- 🌍 **English, French and Arabic**, including right-to-left.
 
 > [!NOTE]
 > Naruvi is under active development. Back up your database, uploaded assets, and encryption key before upgrading. The default setup is meant for a trusted local environment.
@@ -110,7 +121,15 @@ The guided installer asks where Naruvi runs, then sets it up:
 - **Behind your proxy:** Coolify, Traefik, or nginx.
 - **Tailscale:** only your own devices, with HTTPS and no domain.
 
-It ends with a private owner setup link. After that, the `naruvi` command handles status, logs, backups, and updates. To try the installer screens without installing anything, run it with `--preview`. See the [installation guide](docs/INSTALLATION.md) for details.
+It ends with a private link to create your account. After that, the `naruvi` command looks after your installation:
+
+```bash
+naruvi update                  # install the newest signed release; backs up first
+naruvi backup-schedule daily   # back up by itself and keep the newest ones
+naruvi doctor                  # find what’s wrong and how to fix it
+```
+
+To look at the installer without installing anything, add `--preview`. The [installation guide](docs/INSTALLATION.md) has the details.
 
 <details>
 <summary><strong>Docker Compose from a checkout</strong></summary>
@@ -152,23 +171,13 @@ Set up your model in **Integrations → Language model**. To check the developme
 
 ### Browser extension
 
-Save job postings, including LinkedIn and other pages behind a login, and people to Naruvi in one click. Install it once, then connect it with one click.
+Save postings and people in one click, including from LinkedIn and other pages behind a login.
 
-**1. Get it**
+1. **Get it** in your Naruvi, under **Integrations → API & browser extension**, or from the [latest release](https://github.com/Eljakani/naruvi-app/releases/latest).
+2. **Install it.** In Chrome, Edge, Brave or Arc: unzip it, open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder.
+3. **Connect it.** Its settings open by themselves. Click **Connect**; there’s no key to copy.
 
-- **From your Naruvi (easiest):** go to **Integrations → API & browser extension → Download the extension**. This copy already knows your Naruvi's address.
-- **From GitHub:** download `naruvi-extension-X.Y.Z.zip` from the [latest release](https://github.com/Eljakani/naruvi-app/releases/latest). You'll type your Naruvi's address once.
-
-**2. Install it**
-
-- **Chrome, Edge, Brave, Arc:** unzip the file. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the `naruvi-extension` folder. Keep the folder: the browser loads the extension from it.
-- **Firefox 128+:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and choose the zip. Firefox removes temporary add-ons when it restarts.
-
-**3. Connect it**
-
-The extension's settings open by themselves. Check the address and click **Connect**. A Naruvi tab opens: sign in if asked, then click **Connect** there. The extension picks up its own key and closes the tab. There's nothing to copy.
-
-Its key appears under **Integrations → API & browser extension**, where you can revoke it at any time. You can also paste an API key yourself under *Use an API key instead*. See the [extension guide](extension/README.md) for features, shortcuts and privacy.
+For Firefox, shortcuts and privacy, see the [extension guide](extension/README.md).
 
 ## Features
 
@@ -177,12 +186,12 @@ Its key appears under **Integrations → API & browser extension**, where you ca
     <td width="33%" valign="top">
       <img src="public/mascot/web/finding-opportunity.webp" alt="" width="64" /><br />
       <strong>Capture opportunities</strong><br />
-      <sub>Import a job URL, paste a posting, or save a page with the browser extension. Job-alert emails become leads.</sub>
+      <sub>Paste a link or a whole list of them, use the browser extension, or import a CSV or Excel file. Job-alert emails become leads.</sub>
     </td>
     <td width="33%" valign="top">
       <img src="public/mascot/web/reviewing-cv.webp" alt="" width="64" /><br />
       <strong>Check your fit</strong><br />
-      <sub>Compare each requirement with your verified evidence, see the gaps, and tell real qualifications apart from perks and instructions.</sub>
+      <sub>Compare each requirement with your verified facts and see the gaps. Each job is also checked against your search goals.</sub>
     </td>
     <td width="33%" valign="top">
       <img src="public/mascot/web/reading-stack.webp" alt="" width="64" /><br />
@@ -194,12 +203,12 @@ Its key appears under **Integrations → API & browser extension**, where you ca
     <td valign="top">
       <img src="public/mascot/web/tailoring-cv.webp" alt="" width="64" /><br />
       <strong>Tell your story</strong><br />
-      <sub>Tailor CVs and cover letters from your facts. Review AI rewrites, restore earlier wording, and export the result.</sub>
+      <sub>Tailor CVs and cover letters from your facts, pick a design, fit it to one or two pages, and restore any earlier version.</sub>
     </td>
     <td valign="top">
       <img src="public/mascot/web/planning-next-step.webp" alt="" width="64" /><br />
       <strong>Keep applications moving</strong><br />
-      <sub>Fill application forms from your answers and send them once you approve. Track stages, interviews, and offers, and see what gets you replies.</sub>
+      <sub>Track stages, interviews and next steps, and compare offers side by side. Postings that have closed are marked.</sub>
     </td>
     <td valign="top">
       <img src="public/mascot/web/good-news-mail.webp" alt="" width="64" /><br />
@@ -211,7 +220,7 @@ Its key appears under **Integrations → API & browser extension**, where you ca
     <td valign="top">
       <img src="public/mascot/web/interview-practice.webp" alt="" width="64" /><br />
       <strong>Plan the next step</strong><br />
-      <sub>Save interviews or tentative holds, download <code>.ics</code> events, and subscribe to your private calendar feed.</sub>
+      <sub>Keep interview rounds, people, questions and notes together, with <code>.ics</code> downloads and a private calendar feed.</sub>
     </td>
     <td valign="top">
       <img src="public/mascot/web/offering-reassurance.webp" alt="" width="64" /><br />
@@ -224,7 +233,38 @@ Its key appears under **Integrations → API & browser extension**, where you ca
       <sub>An assistant that knows your workspace and proposes actions for you to review before anything changes.</sub>
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="public/mascot/web/working-on-it.webp" alt="" width="64" /><br />
+      <strong>Apply on company sites</strong><br />
+      <sub>Naruvi works the employer’s form in a guarded browser while you watch. <a href="#apply-with-naruvi">How it works</a></sub>
+    </td>
+    <td valign="top">
+      <img src="public/mascot/web/all-checked.webp" alt="" width="64" /><br />
+      <strong>See what works</strong><br />
+      <sub>Insights show how far applications get, how long replies take, and which channels, roles and CVs lead to interviews.</sub>
+    </td>
+    <td valign="top">
+      <img src="public/mascot/web/writing-letter.webp" alt="" width="64" /><br />
+      <strong>Work with your AI tools</strong><br />
+      <sub>Connect Claude, Codex or Cursor over <a href="docs/MCP.md">MCP</a>. Changes they suggest to your profile wait for you to accept them.</sub>
+    </td>
+  </tr>
 </table>
+
+### Apply with Naruvi
+
+Open a saved job and let Naruvi work the company’s application form in a live preview.
+
+- **It fills in what it knows** from your profile, documents and saved answers, and asks you the rest with answers to pick from.
+- **It understands your shorthand.** Say “45k” or “asap” and it writes what the form wants. It remembers the answer for next time, unless you untick it.
+- **You approve every send.** You see each value on the page before Naruvi clicks a button that sends it.
+- **Some things stay yours:** CAPTCHAs, sign-ins, one-time codes, and questions about gender, health or origin. Naruvi never fills in passwords, bank or ID numbers. When a site sends you a code, you paste it once; the AI never sees it.
+- **You can take over at any time**, right in the preview.
+
+Web pages can try to trick an AI, so fixed code checks every action and keeps the browser on the site you’re applying to. Approval holds back the send button, not the page itself: a site can read a field as soon as it’s filled in. Use it only on sites you’d give those details to anyway. [How it’s protected, and what remains](SECURITY.md#live-applications-agent-mode).
+
+Live applications need a connected AI model, and some sites, such as LinkedIn, ask you to sign in first.
 
 ### Connect what you use
 
